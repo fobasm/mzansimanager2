@@ -15,8 +15,9 @@ G.pendingBids = dedupOffers((G.pendingBids || []).concat(bids)).filter(b => b.ro
   G.pendingLoanOffers = dedupOffers((G.pendingLoanOffers || []).concat(loanOffers)).filter(o => o.round == null || G.round - o.round < OFFER_EXPIRE_ROUNDS).slice(-15);
   fxRound = Math.max(0, G.round - 1);
 if (G.pendingJobOffers && G.lastJobOfferRound != null && G.round - G.lastJobOfferRound >= OFFER_EXPIRE_ROUNDS) { G.pendingJobOffers = null; G.jobOffersSeen = false; }
-if (!G.finished && G.round >= 16 && rnd() < 0.025) {
-    const offers = jobOffers(G);
+const _rows = sortTable(G, me().tier), _pos = _rows.findIndex(r => r.id === G.myTeam) + 1, _good = !G.jobless && G.round >= 6 && _pos > 0 && _pos <= Math.max(3, Math.min(boardTargetFor(me()), Math.ceil(_rows.length / 4)));
+if (!G.finished && !G.jobless && !G.pendingJobOffers && G.round >= 6 && G.round - (G.lastJobOfferRound == null ? -99 : G.lastJobOfferRound) >= 6 && rnd() < (_good ? 0.09 : 0.012)) {
+    const offers = jobOffers(G, { doingWell: _good, cross: _good && rnd() < 0.45 });
     if (offers.length) {
       G.pendingJobOffers = offers; G.jobOffersSeen = false; G.lastJobOfferRound = G.round;
 mail(G, { cat: 'career', from: 'Your Agent', flag: true, subject: 'Job Offer: clubs want to talk',
@@ -178,19 +179,23 @@ function poShow() {
   if (po.stage === 'done') {
     const w = G.teams[po.winner], won = po.winner === G.myTeam;
     openModal('Playoff final', poBodyHTML(po) + `<p style="margin:12px 0 0;color:${won ? '#3ddc84' : 'var(--dim)'}">${won ? 'You won the playoffs and earned promotion!' : `${esc(w.n)} win the playoffs and take the last promotion spot.`}</p>`, `<button class="btn sm" id="poGo">Continue</button>`);
-    $('#poGo').onclick = () => { closeModal(); doEndSeason2(); }; return;
+    $('#poGo').onclick = () => { closeModal(); if (po.early) { save(); render(); } else doEndSeason2(); }; return;
   }
   const pairs = poPairs(po), inIt = pairs.some(p => p.includes(G.myTeam));
   const intro = po.stage === 'semi' ? (mine ? `<p style="margin:0 0 8px;color:#3ddc84"><b>You are in the promotion playoffs!</b> You finished ${ordinal(posOfTeam(G, G.myTeam))}.</p>` : '') : (mine && !inIt ? `<p style="margin:0 0 8px;color:#ff8a84">You were knocked out in the semi-finals.</p>` : (inIt ? `<p style="margin:0 0 8px;color:#3ddc84"><b>You are through to the final!</b></p>` : ''));
-  const btn = inIt ? (G.liveMode ? 'Play the match' : 'Simulate the match') : (po.stage === 'semi' ? 'Simulate the semi-finals' : 'Simulate the final');
-  openModal(po.stage === 'semi' ? (mine ? 'You made the playoffs!' : 'Promotion playoffs') : 'Playoff final', intro + poBodyHTML(po), `<button class="btn sm" id="poGo">${btn}</button>`);
+  const btn = inIt ? (G.liveMode ? 'Play the match' : 'Sim the match') : (po.stage === 'semi' ? 'Simulate the semi-finals' : 'Simulate the final');
+  const extra = inIt ? (G.liveMode ? '<button class="btn ghost sm" id="poSim">Sim</button>' : '') : '<button class="btn ghost sm" id="poSkip">Skip</button>';
+  openModal(po.stage === 'semi' ? (mine ? 'You made the playoffs!' : 'Promotion playoffs') : 'Playoff final', intro + poBodyHTML(po), `${extra}<button class="btn sm" id="poGo">${btn}</button>`);
   $('#poGo').onclick = poRun;
+  const ps = $('#poSim'); if (ps) ps.onclick = () => { po.forceSim = true; poRun(); };
+  const pk = $('#poSkip'); if (pk) pk.onclick = poSkip;
 }
 function poRun() {
   const po = G.poPlayed; closeModal();
   const stg = po.stage === 'semi' ? 'promo-semi' : 'promo-final', pairs = poPairs(po);
   po.cur = pairs.map(() => null); po.mineIdx = -1;
-  pairs.forEach((p, i) => { if (p.includes(G.myTeam) && G.liveMode) { po.mineIdx = i; return; } po.cur[i] = cupResolveTie(G, p[0], p[1], stg); });
+  pairs.forEach((p, i) => { if (p.includes(G.myTeam) && G.liveMode && !po.forceSim) { po.mineIdx = i; return; } po.cur[i] = cupResolveTie(G, p[0], p[1], stg); });
+  po.forceSim = false;
   if (po.mineIdx >= 0) { poLive(pairs[po.mineIdx], stg); return; }
   poAdvance();
 }
@@ -205,6 +210,16 @@ function poLiveDone(ls) {
   if (c.hg === c.ag) { let ph = 0, pa = 0; do { ph += rnd() < 0.76 ? 1 : 0; pa += rnd() < 0.74 ? 1 : 0; } while (ph === pa); pens = [ph + 3, pa + 3]; winner = ph > pa ? m.h : m.a; } else winner = c.hg > c.ag ? m.h : m.a;
   po.cur[po.mineIdx] = { h: m.h, a: m.a, hg: c.hg, ag: c.ag, pens, winner, stage: po.stage === 'semi' ? 'promo-semi' : 'promo-final', ev: c.ev };
   liveState = null; poAdvance();
+}
+function poSkip() {
+  const po = G.poPlayed; closeModal();
+  while (po.stage !== 'done') {
+    const stg = po.stage === 'semi' ? 'promo-semi' : 'promo-final', pairs = poPairs(po);
+    po.cur = pairs.map(p => cupResolveTie(G, p[0], p[1], stg));
+    if (po.stage === 'semi') { po.semis = po.cur; po.stage = 'final'; } else { po.final = po.cur[0]; po.winner = po.final.winner; po.stage = 'done'; }
+    po.cur = null;
+  }
+  save(); render(); toast(`${G.teams[po.winner].n} win the promotion playoffs.`);
 }
 function poAdvance() {
   const po = G.poPlayed;
@@ -283,7 +298,6 @@ function doEndSeason2() {
     ${s.awards && s.awards.manager && s.awards.manager.delta > 0 ? `<dt>Manager of the Season</dt><dd>${esc(s.awards.manager.clubName)} · ${ordinal(s.awards.manager.pos)} place</dd>` : ''}
     <dt>Promoted</dt><dd>${s.promoted.map(i => esc(G.teams[i].s)).join(', ')}</dd>
     <dt>Relegated</dt><dd>${s.relegated.map(i => esc(G.teams[i].s)).join(', ')}</dd>
-    ${myPO ? `<dt>${tierShortOf(myPO)} playoff final</dt><dd>${esc(G.teams[myPO.winner].s)} ${myPO.winner === myPO.final.h ? myPO.final.hg : myPO.final.ag}-${myPO.winner === myPO.final.h ? myPO.final.ag : myPO.final.hg} ${esc(G.teams[myPO.final.h === myPO.winner ? myPO.final.a : myPO.final.h].s)}</dd>` : ''}
     <dt>You finished</dt><dd>${ordinal(last.pos)} · ${last.pts} pts</dd>
     <dt>Season result</dt><dd style="color:${fin.net >= 0 ? 'var(--up)' : 'var(--down)'}">${money(fin.net)}</dd>
     <dt>Your reputation</dt><dd>${G.manager.rep}/100</dd>
@@ -375,7 +389,7 @@ function postSeasonFlow(sum) {   if (sum.jobless) { showJoblessSeason(sum); retu
   showSponsors();
 }
 
-function showSacked(sum) {   ensureMgr(G);   const m = G.manager, old = G.teams[G.myTeam];   const sev = Math.round((m.wage || 0) * 0.5 * 100) / 100;   m.careerEarnings = Math.round(((m.careerEarnings || 0) + sev) * 100) / 100;   const leave = () => { closeModal(); goJobless('sacked'); save(); render(); goSub('manager', 'vacancies'); };   const body = `<p style="margin:0 0 8px;color:var(--dim)">The board at ${esc(old.n)} have run out of patience. Your contract has been terminated.</p>     <p style="margin:0 0 12px;color:var(--dim)">You receive <b style="color:#fff">${money(sev)}</b> in compensation. Your wage stops until you find a new club, and your next deal will reflect the new job.</p>` +     ((sum.offers || []).length ? `<p style="margin:0 0 8px;font-weight:600">Clubs willing to talk:</p>` : '<p style="margin:0;color:var(--dim)">No club has come forward yet. Look through the vacancies.</p>') +     (sum.offers || []).map(o => {       const t = G.teams[o.id];       return `<div class="prow" style="grid-template-columns:auto 1fr auto">${crestHTML(t, 26)}         <span class="who"><b>${esc(t.n)}</b><small>${tierShortOf(t)}${t.ov ? ' (' + esc(natName(t.cc)) + ')' : ''} · squad rated ${teamOverall(t)} · budget ${money(t.budget)} · offering about ${money(mgrWage(t, 0.92))}</small></span>         <button class="btn sm" data-take="${o.id}">Negotiate</button></div>`;     }).join('');   openModal('You have been sacked', body, `<button class="btn ghost sm" id="sackJobless">Look for a job myself</button>`);   $('#sackJobless').onclick = leave;   $('#modal .x').onclick = leave;   document.querySelectorAll('[data-take]').forEach(b => b.onclick = () => {     const t = G.teams[+b.dataset.take];     openContractOffer({       team: t, heading: 'Contract Offer', mult: 0.92, dateISO: dateForRound(G.round, G.season),       paragraphs: [`${esc(t.n)} have agreed to appoint you as their new Head Coach.`],       onChoice: (k) => {         if (k !== 'accept') return;         takeJob(G, t.id);         G.board = 55; G.boardFired = false;         closeModal(); save();         tableTier = me().tier; statTier = Math.min(me().tier, 2);         toast(`You are the new manager of ${me().n}.`);         showSponsors();       }     });   }); } function showSackedOld(sum) {
+function showSacked(sum) {   ensureMgr(G);   const m = G.manager, old = G.teams[G.myTeam];   const sev = Math.round((m.wage || 0) * 0.5 * 100) / 100;   m.careerEarnings = Math.round(((m.careerEarnings || 0) + sev) * 100) / 100;   const leave = () => { closeModal(); goJobless('sacked'); save(); render(); goSub('manager', 'vacancies'); };   const body = `<p style="margin:0 0 8px;color:var(--dim)">The board at ${esc(old.n)} have run out of patience. Your contract has been terminated.</p>     <p style="margin:0 0 12px;color:var(--dim)">You receive <b style="color:#fff">${money(sev)}</b> in compensation. Your wage stops until you find a new club, and your next deal will reflect the new job.</p>` +     ((sum.offers || []).length ? `<p style="margin:0 0 8px;font-weight:600">Clubs willing to talk:</p>` : '<p style="margin:0;color:var(--dim)">No club has come forward yet. Look through the vacancies.</p>') +     (sum.offers || []).map(o => {       const t = G.teams[o.id];       return `<div class="prow" style="grid-template-columns:auto 1fr auto">${crestHTML(t, 26)}         <span class="who"><b>${esc(t.n)}</b><small>${tierShortOf(t)}${t.ov ? ' (' + esc(natName(t.cc)) + ')' : ''} · squad rated ${teamOverall(t)} · budget ${money(t.budget)} · offering about ${money(mgrWage(t, 0.92))}</small></span>         <button class="btn sm" data-take="${o.id}">Negotiate</button></div>`;     }).join('');   openModal('You have been sacked', body, `<button class="btn ghost sm" id="sackJobless">Look for a job myself</button>`);   $('#sackJobless').onclick = leave;   $('#modal .x').onclick = leave;   document.querySelectorAll('[data-take]').forEach(b => b.onclick = () => {     const t = G.teams[tid(b.dataset.take)];     openContractOffer({       team: t, heading: 'Contract Offer', mult: 0.92, dateISO: dateForRound(G.round, G.season),       paragraphs: [`${esc(t.n)} have agreed to appoint you as their new Head Coach.`],       onChoice: (k) => {         if (k !== 'accept') return;         takeJob(G, t.id);         G.board = 55; G.boardFired = false;         closeModal(); save();         tableTier = me().tier; statTier = Math.min(me().tier, 2);         toast(`You are the new manager of ${me().n}.`);         showSponsors();       }     });   }); } function showSackedOld(sum) {
   const body = `<p style="margin:0 0 12px;color:var(--dim)">The board's patience ran out. You need a new club to carry on this career.</p>` +
     (sum.offers || []).map(o => {
       const t = G.teams[o.id];
@@ -4814,4 +4828,221 @@ bthDates = function (g) {
     ocCC = t.ov ? t.cc : CUR_CC; ocTier = t.tier; ocPick = t.id; goTo('otherclubs');
   });
   document.querySelectorAll('#v-match').forEach(v => { v.addEventListener('mouseover', ev => { const sd = ev.target.closest('.fixture .side'); if (sd) sd.style.cursor = 'pointer'; }); });
+})();
+
+/* ---- promotion playoffs now start right after the last league matchday ---- */
+(function () {
+  function poAutoTick() {
+    if (typeof G === 'undefined' || !G || G.jobless || !G.finished || G.poAuto === G.season || liveState) return;
+    if (seasonOverNow(G)) return;
+    const sc = document.getElementById('scrim'); if (sc && !sc.hidden && getComputedStyle(sc).display !== 'none') return;
+    if (!poContenders()) { G.poAuto = G.season; return; }
+    G.poAuto = G.season;
+    try { stopAutoSim(); } catch (e) { }
+    setTimeout(() => { try { if (startPlayoffs() && G.poPlayed) G.poPlayed.early = true; } catch (e) { console.error('playoffs', e); } }, 250);
+  }
+  const _r = window.render;
+  window.render = function () { const r = _r.apply(this, arguments); try { poAutoTick(); } catch (e) { } return r; };
+})();
+
+/* ============================================================
+   3D award cards, a better season recap image and the manager ID card
+   ============================================================ */
+(function () {
+  const svgImg = html => new Promise(res => { try { const w = document.createElement('div'); w.innerHTML = html; const svg = w.querySelector('svg'); if (!svg) return res(null); if (!svg.getAttribute('xmlns')) svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg)); } catch (e) { res(null); } });
+  const urlImg = src => new Promise(res => { if (!src) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  const avUrl = id => String(id || '').indexOf('data:') === 0 ? id : 'managers/' + id + '.jpg';
+  const _rci = recapCrestImage;
+  recapCrestImage = t => (t && t.cimg) ? urlImg(t.cimg) : _rci(t);
+
+  /* ---------- 3D card ---------- */
+  const css = document.createElement('style'); css.id = 'aw3Css';
+  css.textContent = `
+  .aw3{perspective:1100px;width:min(380px,100%)}
+  .aw3c{position:relative;transform-style:preserve-3d;border-radius:18px;padding:22px 18px 18px;text-align:center;color:#fff;
+    background:linear-gradient(155deg,#2b3544 0%,#141a22 55%,#0d1117 100%);border:2px solid #f2b928;
+    box-shadow:0 0 0 6px rgba(242,185,40,.12),0 0 70px rgba(242,185,40,.35),0 30px 60px rgba(0,0,0,.75);
+    animation:aw3in .95s cubic-bezier(.2,.9,.3,1.1) both,aw3idle 7s ease-in-out .95s infinite;will-change:transform}
+  @keyframes aw3in{from{opacity:0;transform:rotateY(-110deg) rotateX(12deg) scale(.6)}to{opacity:1;transform:rotateY(0) scale(1)}}
+  @keyframes aw3idle{0%,100%{transform:rotateY(-9deg) rotateX(3deg)}50%{transform:rotateY(9deg) rotateX(-3deg)}}
+  .aw3c.tilt{animation:none;transition:transform .08s linear}
+  .aw3c .sheen{position:absolute;inset:0;border-radius:16px;pointer-events:none;overflow:hidden;transform:translateZ(1px)}
+  .aw3c .sheen::before{content:"";position:absolute;top:-30%;left:-60%;width:40%;height:160%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:rotate(12deg);animation:aw3sh 3.4s ease-in-out 1.2s infinite}
+  @keyframes aw3sh{0%{left:-60%}55%,100%{left:140%}}
+  .aw3c .z1{transform:translateZ(26px)}.aw3c .z2{transform:translateZ(52px)}.aw3c .z3{transform:translateZ(80px)}
+  .aw3 .kick{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#f2b928;margin-bottom:6px}
+  .aw3 .ttl{font:800 25px var(--head);letter-spacing:.04em;text-transform:uppercase;line-height:1.1;margin:8px 0 2px}
+  .aw3 .sub{color:#9aa3ad;font-size:13px}
+  .aw3 .who{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 4px}
+  .aw3 .face{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #f2b928;box-shadow:0 0 22px rgba(242,185,40,.55);background:#0d1117}
+  .aw3 .crestBox{filter:drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+  .aw3 .mname{font:700 17px var(--head);letter-spacing:.03em;margin-top:4px}
+  .aw3 p{margin:10px 4px 4px;color:#d4d9df;line-height:1.45;font-size:13.5px}
+  .aw3 .cupI{width:58px;height:58px;filter:drop-shadow(0 0 14px rgba(242,185,40,.8))}
+  @media (prefers-reduced-motion:reduce){.aw3c{animation:aw3in .01s both}}`;
+  document.head.appendChild(css);
+
+  function card3D(o) {
+    awInjectStyle();
+    const t = o.team, m = G.manager, cols = ['#f2b928', '#3ddc84', '#ffffff', '#ff6b6b', '#5ab0ff'];
+    const conf = Array.from({ length: 26 }, (_, i) => `<i class="awConf" style="left:${(i * 4.1 + 2) % 100}%;background:${cols[i % cols.length]};animation-delay:${(i % 7) * 0.3}s;animation-duration:${2.2 + (i % 5) * 0.3}s"></i>`).join('');
+    const sc = document.createElement('div'); sc.className = 'awScrim';
+    sc.innerHTML = `${conf}<div class="aw3"><div class="aw3c"><div class="sheen"></div>
+      <div class="kick z1">${esc(o.kick)}</div>
+      <div class="who z3">${crestHTML(t, 86).replace(/^/, '<span class="crestBox">') + '</span>'}${avatarSVG(m.avatar, 96).replace('class="face"', 'class="face"')}</div>
+      <div class="mname z2">${esc(m.name)}</div>
+      <div class="ttl z2">${esc(o.title)}</div>
+      <div class="sub z1">${esc(o.sub || '')}</div>
+      <p class="z1">${o.msg}</p>
+      <div class="z2" style="margin-top:12px"><button class="btn sm" id="aw3Go">Continue</button></div></div></div>`;
+    document.body.appendChild(sc);
+    const c = sc.querySelector('.aw3c'), move = e => { const r = c.getBoundingClientRect(), p = e.touches ? e.touches[0] : e; const x = (p.clientX - r.left) / r.width - 0.5, y = (p.clientY - r.top) / r.height - 0.5; c.classList.add('tilt'); c.style.transform = `rotateY(${x * 28}deg) rotateX(${-y * 22}deg)`; };
+    sc.addEventListener('pointermove', move); sc.addEventListener('touchmove', move, { passive: true });
+    sc.addEventListener('pointerleave', () => { c.classList.remove('tilt'); c.style.transform = ''; });
+    try { seasonSting('trophy'); } catch (e) { }
+    sc.querySelector('#aw3Go').onclick = () => { sc.remove(); o.done(); };
+  }
+  trophyPopup = function (item, onDone) {
+    const t = G.teams[G.myTeam];
+    card3D({ kick: item.kick, title: item.title, sub: seasonLabel(G.season) + ' · ' + t.n, msg: item.msg, team: t, done: onDone });
+  };
+  managerAwardFlow = function (sum, next) {
+    const a = mgrAwardWon(sum); if (!a) { next(); return; }
+    const m = G.manager; m.awards = m.awards || [];
+    if (!m.awards.some(x => x.season === sum.season && x.name === 'Manager of the Season'))
+      m.awards.push({ season: sum.season, name: 'Manager of the Season', tier: sum.awards.tier, club: a.clubName, pos: a.pos, expected: a.expectedPos });
+    save(); const n = m.awards.filter(x => x.name === 'Manager of the Season').length;
+    card3D({ kick: 'Award won', title: 'Manager of the Season', sub: tierNameOf(sum.awards) + ' · ' + seasonLabel(sum.season), team: G.teams[G.myTeam], done: next,
+      msg: `You guided <b>${esc(a.clubName)}</b> to <b>${ordinal(a.pos)}</b> place after being tipped to finish ${ordinal(a.expectedPos)}.${n > 1 ? ` Your ${ordinal(n)} Manager of the Season award.` : ''}` });
+  };
+
+  /* ---------- season recap image ---------- */
+  drawRecap = async function (d) {
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
+    const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), t = d.t, m = G.manager;
+    const head = (getComputedStyle(document.documentElement).getPropertyValue('--head') || '').trim() || 'Arial Narrow, Arial, sans-serif';
+    const hex = /^#[0-9a-f]{6}$/i.test(t.c1 || '') ? t.c1 : '#f5c518';
+    const T = (txt, x, y, size, color, weight, align) => { g.font = `${weight || 700} ${size}px ${head}`; g.fillStyle = color; g.textAlign = align || 'center'; g.fillText(txt, x, y); };
+    const fit = (txt, maxW, size, weight) => { let s = size; while (s > 22) { g.font = `${weight || 800} ${s}px ${head}`; if (g.measureText(txt).width <= maxW) break; s -= 2; } return s; };
+    const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    /* background: dark base, club colour wedge, pitch markings */
+    g.fillStyle = '#080b10'; g.fillRect(0, 0, W, H);
+    let bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, shade(hex, -48)); bg.addColorStop(.55, '#0b0f14'); bg.addColorStop(1, '#05070a'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.save(); g.globalAlpha = .08; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(W / 2, 560, 300, 0, 7); g.stroke(); g.beginPath(); g.moveTo(0, 560); g.lineTo(W, 560); g.stroke(); g.restore();
+    const gl = g.createRadialGradient(W / 2, 360, 20, W / 2, 360, 520); gl.addColorStop(0, hex + '88'); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#f2b928'; g.lineWidth = 6; rr(28, 28, W - 56, H - 56, 26); g.stroke();
+    g.strokeStyle = 'rgba(242,185,40,.35)'; g.lineWidth = 2; rr(44, 44, W - 88, H - 88, 18); g.stroke();
+    T('MZANSI MANAGER', W / 2, 108, 36, '#f2b928', 800); T(`${seasonLabel(d.season)}  SEASON RECAP`, W / 2, 154, 26, '#cfd4da', 600);
+    /* crest with ring */
+    const im = await recapCrestImage(t), ph = await urlImg(avUrl(m.avatar));
+    g.save(); g.beginPath(); g.arc(W / 2, 360, 176, 0, 7); g.fillStyle = 'rgba(255,255,255,.07)'; g.fill(); g.lineWidth = 5; g.strokeStyle = hex; g.stroke(); g.restore();
+    if (im) { const sz = 270, r = Math.min(sz / im.width, sz / im.height), w = im.width * r, h = im.height * r; g.drawImage(im, (W - w) / 2, 360 - h / 2, w, h); }
+    /* manager portrait, bottom right of the crest */
+    const px = W / 2 + 190, py = 500, pr = 70;
+    g.save(); g.beginPath(); g.arc(px, py, pr + 7, 0, 7); g.fillStyle = '#f2b928'; g.fill(); g.beginPath(); g.arc(px, py, pr, 0, 7); g.clip();
+    if (ph) { const s = Math.max(2 * pr / ph.width, 2 * pr / ph.height); g.drawImage(ph, px - ph.width * s / 2, py - ph.height * s / 2, ph.width * s, ph.height * s); } else { g.fillStyle = '#1b222c'; g.fillRect(px - pr, py - pr, pr * 2, pr * 2); }
+    g.restore();
+    const name = (t.n || '').toUpperCase();
+    T(name, W / 2, 610, fit(name, W - 150, 74, 800), '#ffffff', 800);
+    T(`${(tierNameOf(d) || '').toUpperCase()}   ·   MANAGER ${(m.name || '').toUpperCase()}`, W / 2, 656, fit(`${tierNameOf(d)} · MANAGER ${m.name}`, W - 150, 28, 600), '#aab1b9', 600);
+    /* position + tag */
+    T('FINAL POSITION', W / 2, 726, 24, '#8d949c', 600); T(ordinal(d.pos), W / 2, 880, 170, '#f2b928', 800);
+    const tag = d.champion ? ['CHAMPIONS', '#f2b928', '#111'] : d.promoted ? ['PROMOTED', '#2ecc71', '#06210f'] : d.relegated ? ['RELEGATED', '#e5484d', '#fff'] : null;
+    if (tag) { g.font = `800 30px ${head}`; const tw = g.measureText(tag[0]).width + 76; rr((W - tw) / 2, 902, tw, 58, 29); g.fillStyle = tag[1]; g.fill(); T(tag[0], W / 2, 942, 30, tag[2], 800); }
+    /* stat tiles */
+    const tiles = [['WON', d.w], ['DRAWN', d.d], ['LOST', d.l], ['POINTS', d.pts]], tw2 = 214, gap = 22, x0 = (W - (tw2 * 4 + gap * 3)) / 2;
+    tiles.forEach((tl, i) => { const x = x0 + i * (tw2 + gap); const gr = g.createLinearGradient(0, 990, 0, 1110); gr.addColorStop(0, 'rgba(255,255,255,.12)'); gr.addColorStop(1, 'rgba(255,255,255,.04)'); rr(x, 990, tw2, 118, 16); g.fillStyle = gr; g.fill(); T(String(tl[1]), x + tw2 / 2, 1058, 60, i === 3 ? '#f2b928' : '#fff', 800); T(tl[0], x + tw2 / 2, 1090, 20, '#9aa0a6', 600); });
+    /* goals bar */
+    const bx = 120, bw = W - 240, tot = Math.max(1, d.gf + d.ga), fw = bw * d.gf / tot;
+    rr(bx, 1134, bw, 16, 8); g.fillStyle = 'rgba(255,255,255,.1)'; g.fill(); rr(bx, 1134, Math.max(16, fw), 16, 8); g.fillStyle = '#3ddc84'; g.fill();
+    T(`${d.gf} scored`, bx, 1180, 24, '#3ddc84', 700, 'left'); T(`${d.ga} conceded`, bx + bw, 1180, 24, '#ff7b72', 700, 'right');
+    /* highlights */
+    const lines = [];
+    if (d.trophies.length) lines.push(['T', d.trophies.join('  ·  ')]);
+    if (d.scorer) lines.push(['G', `Top scorer: ${d.scorer.name} (${d.scorer.n})`]);
+    if (d.assist) lines.push(['A', `Most assists: ${d.assist.name} (${d.assist.n})`]);
+    if (!d.trophies.length) lines.push(['-', 'No silverware this season']);
+    lines.slice(0, 3).forEach((ln, i) => {
+      const y = 1226 + i * 38; g.beginPath(); g.arc(150, y - 9, 11, 0, 7); g.fillStyle = ln[0] === 'T' ? '#f2b928' : ln[0] === '-' ? '#4b525a' : '#3ddc84'; g.fill();
+      let s = 28; while (s > 18) { g.font = `600 ${s}px ${head}`; if (g.measureText(ln[1]).width <= W - 330) break; s -= 2; } T(ln[1], 178, y, s, ln[0] === 'T' ? '#ffd873' : '#e6e9ed', 600, 'left');
+    });
+    T('mzansimanager.co.za', W / 2, 1296, 24, '#8d949c', 600);
+    return cv;
+  };
+
+  /* ---------- manager ID card ---------- */
+  const POB = { ZA: ['Soweto', 'Durban', 'Pietermaritzburg', 'Cape Town', 'Polokwane', 'Mthatha', 'Bloemfontein', 'Mbombela', 'Gqeberha', 'Tembisa'], GB: ['Manchester', 'Liverpool', 'Leeds', 'Birmingham', 'Sheffield', 'Bristol', 'Newcastle', 'London'], ES: ['Madrid', 'Seville', 'Valencia', 'Bilbao', 'Malaga', 'Zaragoza', 'Barcelona'], NG: ['Lagos', 'Enugu', 'Kano'], GH: ['Accra', 'Kumasi'], ZW: ['Harare', 'Bulawayo'], BR: ['Rio de Janeiro', 'Sao Paulo'], FR: ['Paris', 'Lyon', 'Marseille'], DE: ['Munich', 'Hamburg'], IT: ['Milan', 'Rome'], PT: ['Lisbon', 'Porto'] };
+  function pobOf(m) { if (m.pob) return m.pob; const l = POB[m.nat] || POB.ZA; let h = 0; String(m.name || '').split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) >>> 0; }); return l[h % l.length]; }
+  function idNumber(m) { let h = 7; String((m.name || '') + (m.dob || '')).split('').forEach(ch => { h = (h * 33 + ch.charCodeAt(0)) >>> 0; }); return 'MM' + (m.nat || 'ZA') + String(h % 1e8).padStart(8, '0'); }
+  function dobText(m) { if (!m.dob) return '-'; const [y, mo, d] = m.dob.split('-').map(Number); return `${String(d).padStart(2, '0')} ${MONTH_NAMES[mo - 1]} ${y}`; }
+  async function drawId() {
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
+    const W = 1600, H = 1010, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), m = G.manager, t = G.jobless ? null : me();
+    const head = (getComputedStyle(document.documentElement).getPropertyValue('--head') || '').trim() || 'Arial Narrow, Arial, sans-serif', body = 'system-ui, Arial, sans-serif';
+    const hex = t && /^#[0-9a-f]{6}$/i.test(t.c1 || '') ? t.c1 : '#f2b928';
+    const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    const T = (txt, x, y, size, color, weight, align, font) => { g.font = `${weight || 700} ${size}px ${font || head}`; g.fillStyle = color; g.textAlign = align || 'left'; g.fillText(txt, x, y); };
+    const fitT = (txt, x, y, maxW, size, color, weight, font) => { let s = size; while (s > 18) { g.font = `${weight || 700} ${s}px ${font || head}`; if (g.measureText(txt).width <= maxW) break; s -= 2; } T(txt, x, y, s, color, weight, 'left', font); };
+    /* card body */
+    g.fillStyle = '#0a0d12'; g.fillRect(0, 0, W, H);
+    rr(10, 10, W - 20, H - 20, 54); g.save(); g.clip();
+    let bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#f6f1e3'); bg.addColorStop(.5, '#ece5d0'); bg.addColorStop(1, '#ddd5bb'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.globalAlpha = .06; g.strokeStyle = '#7a6a35'; g.lineWidth = 2; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(W * .72, H * .5, 40 + i * 22, 0, 7); g.stroke(); } g.globalAlpha = 1;
+    const hb = g.createLinearGradient(0, 0, W, 0); hb.addColorStop(0, shade(hex, -40)); hb.addColorStop(1, '#0b0f14'); g.fillStyle = hb; g.fillRect(0, 0, W, 190);
+    g.fillStyle = '#f2b928'; g.fillRect(0, 190, W, 10);
+    const stripe = g.createLinearGradient(0, 0, W, 0); stripe.addColorStop(0, '#f2b928'); stripe.addColorStop(.33, '#3ddc84'); stripe.addColorStop(.66, '#5ab0ff'); stripe.addColorStop(1, '#ff6b6b'); g.fillStyle = stripe; g.globalAlpha = .55; g.fillRect(0, H - 150, W, 14); g.globalAlpha = 1;
+    T('MZANSI MANAGER', 70, 92, 64, '#ffffff', 800); T('PROFESSIONAL MANAGER LICENCE', 70, 148, 32, '#f2b928', 700);
+    const ci = t ? await recapCrestImage(t) : null;
+    if (ci) { const sz = 150, r = Math.min(sz / ci.width, sz / ci.height), w = ci.width * r, h = ci.height * r; g.beginPath(); g.arc(W - 125, 100, 84, 0, 7); g.fillStyle = 'rgba(255,255,255,.95)'; g.fill(); g.drawImage(ci, W - 125 - w / 2, 100 - h / 2, w, h); }
+    /* photo */
+    const ph = await urlImg(avUrl(m.avatar)), px = 70, py = 250, pw = 380, pH = 470;
+    rr(px - 8, py - 8, pw + 16, pH + 16, 26); g.fillStyle = '#c9a227'; g.fill(); rr(px, py, pw, pH, 20); g.save(); g.clip(); g.fillStyle = '#1b222c'; g.fillRect(px, py, pw, pH);
+    if (ph) { const s = Math.max(pw / ph.width, pH / ph.height); g.drawImage(ph, px + (pw - ph.width * s) / 2, py + (pH - ph.height * s) / 2, ph.width * s, ph.height * s); } else { g.fillStyle = '#3a4656'; g.beginPath(); g.arc(px + pw / 2, py + 190, 85, 0, 7); g.fill(); g.beginPath(); g.ellipse(px + pw / 2, py + pH + 20, 170, 190, 0, 0, 7); g.fill(); } g.restore();
+    /* fields */
+    const parts = String(m.name || 'Coach').trim().split(/\s+/), sur = parts.length > 1 ? parts.pop() : '', giv = parts.join(' ') || m.name;
+    const fx = 520, lab = (txt, x, y) => T(txt, x, y, 22, '#7a6f4a', 700, 'left', body), val = (txt, x, y, mw, sz) => fitT(txt, x, y, mw, sz || 44, '#15181d', 800);
+    lab('SURNAME', fx, 262); val((sur || giv).toUpperCase(), fx, 312, 560, 64);
+    lab('GIVEN NAMES', fx, 362); val(sur ? giv.toUpperCase() : '', fx, 408, 560, 48);
+    lab('DATE OF BIRTH', fx, 462); val(dobText(m), fx, 506, 420);
+    lab('PLACE OF BIRTH', fx, 560); val(pobOf(m), fx, 604, 420);
+    lab('PROFESSION', fx, 658); val('FOOTBALL MANAGER', fx, 702, 520);
+    const fx2 = 1100;
+    lab('NATIONALITY', fx2, 462); const fl = await svgImg(flagSVG(m.nat || 'ZA', 60)); if (fl) g.drawImage(fl, fx2, 478, 66, 44); val((natName(m.nat || 'ZA') || '').toUpperCase(), fx2 + 80, 514, 360, 38);
+    lab('CURRENT CLUB', fx2, 560); val(t ? t.n.toUpperCase() : 'UNEMPLOYED', fx2, 604, 440, 42);
+    lab('DIVISION', fx2, 658); val(t ? (tierNameOf(t) || '').toUpperCase() : '-', fx2, 702, 440, 38);
+    lab('REPUTATION', fx2, 262); val(String(m.rep || 40) + ' / 100', fx2, 312, 360, 58);
+    lab('SEASONS · TROPHIES', fx2, 362); val(`${m.seasons || 0}  ·  ${m.trophies || 0}`, fx2, 408, 360, 48);
+    /* bottom strip */
+    const idn = idNumber(m), iss = (typeof currentDateISO === 'function' ? currentDateISO() : '') || '';
+    T('ID NO.', 70, 800, 22, '#7a6f4a', 700, 'left', body); T(idn, 70, 850, 50, '#15181d', 800);
+    T('ISSUED', 560, 800, 22, '#7a6f4a', 700, 'left', body); T(iss ? ctrDateStr(iss) : '-', 560, 850, 44, '#15181d', 800);
+    T('CONTRACT UNTIL', 1060, 800, 22, '#7a6f4a', 700, 'left', body); T(t && m.contractEnd ? 'JUNE ' + (m.contractEnd + 1) : '-', 1060, 850, 44, '#15181d', 800);
+    g.font = `700 40px "Courier New", monospace`; g.fillStyle = '#2b2f36'; g.textAlign = 'left';
+    const mrz = (s, n) => (s + '<'.repeat(80)).slice(0, n);
+    g.fillText(mrz('MMPASS<' + (m.nat || 'ZA') + '<' + (sur || giv).toUpperCase().replace(/[^A-Z]/g, '<') + '<<' + giv.toUpperCase().replace(/[^A-Z]/g, '<'), 44), 70, 930);
+    g.fillText(mrz(idn + '<' + String(m.dob || '').replace(/-/g, '') + '<' + (t ? t.s.toUpperCase().replace(/[^A-Z]/g, '<') : 'FREE'), 44), 70, 975);
+    g.restore(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 4; rr(10, 10, W - 20, H - 20, 54); g.stroke();
+    return cv;
+  }
+  async function openId() {
+    const m = G.manager, nm = (m.name || 'manager').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+    openModal('Manager ID card', `<div class="recapwrap" id="idHost"><div class="hint" style="text-align:center">Printing your card…</div></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px"><label class="hint" style="white-space:nowrap">Place of birth</label><input type="text" id="idPob" maxlength="24" value="${esc(pobOf(m))}" style="flex:1"></div>`,
+      `<button class="btn ghost sm" id="idShare" style="display:none">Share</button><button class="btn sm" id="idSave">Save image</button>`);
+    $('#modal').classList.add('mmx');
+    let cv = null, busy = 0;
+    const paintId = async () => { const my = ++busy, c = await drawId(); if (my !== busy) return; const host = $('#idHost'); if (!host) return; cv = c; c.style.cssText = 'width:100%;height:auto;border-radius:12px'; host.innerHTML = ''; host.appendChild(c);
+      c.toBlob(b => { if (!b || !navigator.canShare) return; const f = new File([b], `${nm}-mzansi-manager-id.png`, { type: 'image/png' }); if (navigator.canShare({ files: [f] })) { const sb = $('#idShare'); if (sb) { sb.style.display = ''; sb.onclick = () => navigator.share({ files: [f], title: 'My Mzansi Manager ID', text: `${m.name}, football manager. Play free at mzansimanager.co.za` }).catch(() => { }); } } }, 'image/png'); };
+    $('#idSave').onclick = () => { if (cv) recapSave(cv, `${nm}-mzansi-manager-id.png`); };
+    let tm = null; $('#idPob').oninput = e => { m.pob = e.target.value.trim().slice(0, 24); clearTimeout(tm); tm = setTimeout(() => { save(); paintId(); }, 350); };
+    paintId();
+  }
+  window.openManagerId = openId;
+  const _vm2 = window.viewManager;
+  window.viewManager = function () {
+    const r = _vm2.apply(this, arguments);
+    try { const pic = document.getElementById('mgrPic'); if (pic && !document.getElementById('mgrId')) { pic.insertAdjacentHTML('afterend', '<button class="mini" id="mgrId" type="button">ID card</button>'); document.getElementById('mgrId').onclick = openId; } } catch (e) { }
+    return r;
+  };
 })();

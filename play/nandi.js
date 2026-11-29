@@ -175,6 +175,10 @@
     let kind = 'mail';
     if (/lost your job/i.test(reason)) kind = 'sacked'; else if (/job offer|wants to talk/i.test(reason)) kind = 'job';
     else if (/on loan/i.test(reason)) kind = 'loan'; else if (/offer/i.test(reason)) kind = 'bid'; else if (/board/i.test(reason)) kind = 'board';
+    const OK = { bid: 'nBid', loan: 'nLoan', job: 'nJob', board: 'nMail', mail: 'nMail' };
+    try { if (OK[kind] && window.mmOpt && !window.mmOpt(OK[kind])) return; } catch (e) { }
+    /* already on the Transfers tab: the offer is right there, no pop-up needed */
+    try { if ((kind === 'bid' || kind === 'loan') && typeof tab !== 'undefined' && tab === 'transfers') return; } catch (e) { }
     const who = detail || 'one of your players', v = { d: esc2(detail), who: esc2(who) };
     const L = {
       bid: ['<p>Excuse me, boss. There\'s an <b>offer</b> on the table for <b>{who}</b>.</p><p>Take a look before they change their mind?</p>', '<p>Phone\'s ringing. A club wants <b>{who}</b>. I\'d have a look at the offer.</p>', '<p>Someone has noticed <b>{who}</b>. We\'ve got a <b>bid</b> to look at, boss.</p>', '<p>Boss, a rival club just made an <b>offer</b> for <b>{who}</b>. Your move.</p>'],
@@ -328,8 +332,14 @@
   function viewNandi() {
     const v = document.getElementById('v-nandi'); if (!v) return;
     v.classList.add('mmx', 'sqv');
-    v.innerHTML = tabHtml(); bindTab();
+    v.innerHTML = tabHtml() + optsHtml(); bindTab(); bindOpts(v);
   }
+  function optsHtml() {
+    const defs = (typeof MM_OPT_DEFS !== 'undefined' ? MM_OPT_DEFS : []); if (!defs.length) return '';
+    return '<div class="panel" style="margin-bottom:10px"><h3>Options<span class="sub">saved in this browser</span></h3>' + defs.map(d =>
+      '<label class="prow" style="grid-template-columns:1fr auto;cursor:pointer"><span class="who"><b>' + d[1] + '</b><small>' + d[2] + '</small></span><input type="checkbox" data-mmopt="' + d[0] + '"' + (window.mmOpt(d[0]) ? ' checked' : '') + ' style="width:20px;height:20px"></label>').join('') + '</div>';
+  }
+  function bindOpts(v) { v.querySelectorAll('[data-mmopt]').forEach(c => c.onchange = () => window.mmSetOpt(c.dataset.mmopt, c.checked)); }
   window.viewNandi = viewNandi;
   function patchManager() { /* kept for old builds: the tab is now its own menu entry */ }
 
@@ -348,7 +358,7 @@
     const ps = window.postSeasonFlow;
     if (typeof ps === 'function') window.postSeasonFlow = function (sum) {
       const self = this, run = () => ps.call(self, sum);
-      try { if (!g()) { run(); return; } if (sum && sum.fired) seasonEnd(sum, run); else seasonEnd(sum, () => seasonStart(sum, run)); } catch (e) { console.error('nandi season', e); run(); }
+      try { if (!g() || (window.mmOpt && !window.mmOpt('nSeason'))) { run(); return; } if (sum && sum.fired) seasonEnd(sum, run); else seasonEnd(sum, () => seasonStart(sum, run)); } catch (e) { console.error('nandi season', e); run(); }
     };
   }
   function patchGuide() {
