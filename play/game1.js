@@ -5044,7 +5044,7 @@ function crestStarsArc(sz, n) {
 }
 function crestHTML(t, size) {
   const base = crestBaseHTML(t, size), n = Math.min(5, cafStars(t)), sz = size || 22;
-  return base;   /* stars are shown beside club names now, not on the crest */
+  if (!n || sz < 14) return base;
   const S = Math.round(sz * 1.5), p = Math.max(1, Math.round(S * 0.04));
   const key = t.ck || (t.n + '|' + t.s), img = t.cimg || t.cr || (window.CREST_EXTRA || {})[key] || CREST_IMGS[key];
   const plain = !t.icon && t.badge !== 'bright' && !CREST_IMGS[key] && !t.cimg && !t.cr;

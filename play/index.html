@@ -850,7 +850,7 @@ body{padding-left:env(safe-area-inset-left,0);padding-right:env(safe-area-inset-
 .fixture .kitBigBadge .crest{width:13px!important;height:13px!important}
 </style>
 <script id="mdKitJs">
-function mdKit(t, away) { const sp = t.currentSponsor; return `<div class="kitBigWrap">${bigKitSVG(t, away, 70)}<div class="kitBigBadge">${crestHTML(t, 26)}</div><div class="kitBigSponsor">${sp ? esc(sp.name).toUpperCase() : ''}</div></div>`; }
+function mdKit(t, away) { const sp = t.currentSponsor; return `<div class="kitBigWrap">${bigKitSVG(t, away, 70)}<div class="kitBigBadge">${crestBaseHTML(t, 26)}</div><div class="kitBigSponsor">${sp ? esc(sp.name).toUpperCase() : ''}</div></div>`; }
 </script> <style id="perfFix">
 /* idle repaint fixes and faster long lists */
 .rating.pot,.potglow{animation:none!important;filter:none!important}
