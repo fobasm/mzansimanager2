@@ -324,22 +324,74 @@ function skinGroupFor(nat) {
 
 /* ---------------- portraits & ethnic groups ---------------- */
 const _pr = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => 'plr-' + String(a + i).padStart(3, '0'));
+const _pn = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => 'pn-' + String(a + i).padStart(3, '0'));
+/* new transparent-background portraits (players/pn-NNN.webp): shirt takes the club's main colour, background its second colour */
 const PLAYER_PORTRAITS = {
-  coloured: [..._pr(1, 13), ..._pr(241, 283)],
-  asian: [..._pr(14, 33), ..._pr(284, 336)],
-  mena: [..._pr(34, 39), ..._pr(337, 378)],
+  coloured: [..._pr(1, 13), ..._pr(241, 283), ..._pn(7, 29), ..._pn(398, 415)],
+  asian: [..._pr(14, 33), ..._pr(284, 336), ..._pn(1, 6), ..._pn(395, 397)],
+  mena: [..._pr(34, 39), ..._pr(337, 378), ..._pn(234, 294), ..._pn(502, 533)],
   indian: [..._pr(40, 45), ..._pr(379, 382)],
-  latin: [..._pr(46, 59), ..._pr(383, 435)],
-  white: [..._pr(60, 99), ..._pr(140, 157), ..._pr(436, 475)],
-  black: [..._pr(158, 240), ..._pr(476, 533)]
+  latin: [..._pr(46, 59), ..._pr(383, 435), ..._pn(210, 233), ..._pn(479, 501)],
+  white: [..._pr(60, 99), ..._pr(140, 157), ..._pr(436, 475), ..._pn(295, 394), ..._pn(534, 562)],
+  black: [..._pr(158, 240), ..._pr(476, 533), ..._pn(30, 209), ..._pn(416, 478)]
 };
-  /* ---------------- self-healing portraits ----------------    If a photo in players/ has been deleted, nobody is handed it any more, and anyone already    holding it is quietly given a replacement from the same group. */ const DEAD_PORTRAITS = new Set(), DEAD_GROUP = {}; function killPortrait(id) {   if (!id || DEAD_PORTRAITS.has(id)) return;   DEAD_PORTRAITS.add(id);   for (const g in PLAYER_PORTRAITS) if (PLAYER_PORTRAITS[g].includes(id)) { DEAD_GROUP[id] = g; PLAYER_PORTRAITS[g] = PLAYER_PORTRAITS[g].filter(x => x !== id); } } function portraitOwner(pid) {   if (typeof G === 'undefined' || !G || !G.teams) return null;   for (const t of G.teams) {     for (const p of t.squad) if (p.id === pid) return p;     for (const p of (t.youth || [])) if (p.id === pid) return p;     if (t.dev) for (const k of ['u11', 'u13', 'u15', 'grad']) for (const p of t.dev[k]) if (p.id === pid) return p;   }   for (const p of (G.freeAgents || [])) if (p.id === pid) return p;   return null; } function portraitFail(el) {   const dead = el.getAttribute('data-pr'), pid = +el.getAttribute('data-pl');   if (/^real-/.test(dead || '')) { console.warn('Real player photo missing: players/' + dead + '.jpg'); const sd = document.createElement('span'); sd.innerHTML = silhouetteSVG(el.width || 40); el.replaceWith(sd.firstChild); return; }   killPortrait(dead);   const own = pid ? portraitOwner(pid) : null;   const swap = id => { if (id && id !== dead && !DEAD_PORTRAITS.has(id)) { el.setAttribute('data-pr', id); el.src = 'players/' + id + '.jpg'; return true; } return false; };   if (own && own.real) {   if (own.portrait && own.portrait !== dead && swap(own.portrait)) return;   own.portrait = null;   const d = document.createElement('span');   d.innerHTML = faceSVG(own, el.width || 40);   el.replaceWith(d.firstChild);   return; } if (own && own.portrait && own.portrait !== dead && swap(own.portrait)) return;          /* already re-assigned elsewhere */   const grp = DEAD_GROUP[dead] || (own && (own.eth || ethnicGroupFor(own.nat)));   const arr = grp && PLAYER_PORTRAITS[grp];   if (arr && arr.length) {     const id = own ? portraitFromGroup(grp) : arr[Math.abs(pid || 0) % arr.length];       /* mail snapshots: stable pick */     if (own) own.portrait = id;     if (swap(id)) return;   }   if (own) { own.portrait = null; const d = document.createElement('span'); d.innerHTML = faceSVG(own, el.width || 40); el.replaceWith(d.firstChild); return; }   const d = document.createElement('span'); d.innerHTML = silhouetteSVG(el.width || 40); el.replaceWith(d.firstChild); } /* quietly check which photos really exist (cheap HEAD requests) so deleted ones are never assigned */ function probePortraits() {   if (typeof fetch !== 'function' || (typeof location !== 'undefined' && location.protocol === 'file:')) return;   const ids = []; for (const g in PLAYER_PORTRAITS) PLAYER_PORTRAITS[g].forEach(id => ids.push(id));   let i = 0;   const next = () => {     const batch = ids.slice(i, i + 12); i += 12; if (!batch.length) return;     Promise.all(batch.map(id => fetch('players/' + id + '.jpg', { method: 'HEAD' }).then(r => { if (r.status === 404) killPortrait(id); }).catch(() => {}))).then(() => setTimeout(next, 120));   };   setTimeout(next, 600); } probePortraits();
+  /* ---------------- self-healing portraits ----------------    If a photo in players/ has been deleted, nobody is handed it any more, and anyone already    holding it is quietly given a replacement from the same group. */ const DEAD_PORTRAITS = new Set(), DEAD_GROUP = {}; function killPortrait(id) {   if (!id || DEAD_PORTRAITS.has(id)) return;   DEAD_PORTRAITS.add(id);   for (const g in PLAYER_PORTRAITS) if (PLAYER_PORTRAITS[g].includes(id)) { DEAD_GROUP[id] = g; PLAYER_PORTRAITS[g] = PLAYER_PORTRAITS[g].filter(x => x !== id); } } function portraitOwner(pid) {   if (typeof G === 'undefined' || !G || !G.teams) return null;   for (const t of G.teams) {     for (const p of t.squad) if (p.id === pid) return p;     for (const p of (t.youth || [])) if (p.id === pid) return p;     if (t.dev) for (const k of ['u11', 'u13', 'u15', 'grad']) for (const p of t.dev[k]) if (p.id === pid) return p;   }   for (const p of (G.freeAgents || [])) if (p.id === pid) return p;   return null; } function portraitFail(el) {   const dead = el.getAttribute('data-pr'), pid = +el.getAttribute('data-pl');   if (/^real-/.test(dead || '')) { console.warn('Real player photo missing: players/' + dead + '.jpg'); const sd = document.createElement('span'); sd.innerHTML = silhouetteSVG(el.width || 40); el.replaceWith(sd.firstChild); return; }   killPortrait(dead);   const own = pid ? portraitOwner(pid) : null;   const swap = id => { if (id && id !== dead && !DEAD_PORTRAITS.has(id)) { el.setAttribute('data-pr', id); el.removeAttribute('data-pn-done'); el.setAttribute('data-c1', el.getAttribute('data-c1') || '#586172'); el.src = portraitSrc(id); return true; } return false; };   if (own && own.real) {   if (own.portrait && own.portrait !== dead && swap(own.portrait)) return;   own.portrait = null;   const d = document.createElement('span');   d.innerHTML = faceSVG(own, el.width || 40);   el.replaceWith(d.firstChild);   return; } if (own && own.portrait && own.portrait !== dead && swap(own.portrait)) return;          /* already re-assigned elsewhere */   const grp = DEAD_GROUP[dead] || (own && (own.eth || ethnicGroupFor(own.nat)));   const arr = grp && PLAYER_PORTRAITS[grp];   if (arr && arr.length) {     const id = own ? portraitFromGroup(grp) : arr[Math.abs(pid || 0) % arr.length];       /* mail snapshots: stable pick */     if (own) own.portrait = id;     if (swap(id)) return;   }   if (own) { own.portrait = null; const d = document.createElement('span'); d.innerHTML = faceSVG(own, el.width || 40); el.replaceWith(d.firstChild); return; }   const d = document.createElement('span'); d.innerHTML = silhouetteSVG(el.width || 40); el.replaceWith(d.firstChild); } /* quietly check which photos really exist (cheap HEAD requests) so deleted ones are never assigned */ function probePortraits() {   if (typeof fetch !== 'function' || (typeof location !== 'undefined' && location.protocol === 'file:')) return;   const ids = []; for (const g in PLAYER_PORTRAITS) PLAYER_PORTRAITS[g].forEach(id => ids.push(id));   let i = 0;   const next = () => {     const batch = ids.slice(i, i + 12); i += 12; if (!batch.length) return;     Promise.all(batch.map(id => fetch('players/' + id + '.jpg', { method: 'HEAD' }).then(r => { if (r.status === 404) killPortrait(id); }).catch(() => {}))).then(() => setTimeout(next, 120));   };   setTimeout(next, 600); } probePortraits();
+
+/* ---- portrait files: old ones are .jpg, new transparent ones are .webp and get recoloured per club ---- */
+const isPN = id => /^pn-/.test(id || '');
+const portraitSrc = id => (isPN(id) ? 'faces/' + id + '.webp' : 'players/' + id + '.jpg');  /* new portraits live in faces/ (GitHub shows only 1000 files per folder) */
+const PN_CACHE = new Map(), PN_PEND = new Map();
+function pnShirtTint(data, w, h, rgb, opq) {
+  /* shirt = near-white, low-saturation pixels connected to the bottom edge (teeth and eye-whites are not connected) */
+  const n = w * h, mask = new Uint8Array(n), L = new Float32Array(n);
+  const ok = i => { const a = data[i * 4 + 3]; if (a < 140) return false; const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); L[i] = 0.299 * r + 0.587 * g + 0.114 * b; return L[i] > 150 && (mx - mn) < 34; };
+  /* pictures with a baked-in background (pn-395 and up): edges of the picture act as barriers so the white shirt can be told from a white backdrop */
+  let G2 = null;
+  if (opq) {
+    const Lb = new Float32Array(n); for (let i = 0; i < n; i++) Lb[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+    let A = Lb; for (let k = 0; k < 2; k++) { const B = new Float32Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, c = 0; for (let dy = -1; dy <= 1; dy++) { const yy = y + dy; if (yy < 0 || yy >= h) continue; for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx < 0 || xx >= w) continue; s += A[yy * w + xx]; c++; } } B[y * w + x] = s / c; } A = B; }
+    G2 = new Float32Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const gx = (A[y * w + x + 1] - A[y * w + x - 1]) / 2, gy = (A[(y + 1) * w + x] - A[(y - 1) * w + x]) / 2; G2[y * w + x] = Math.hypot(gx, gy); }
+  }
+  const ok0 = ok; const okk = G2 ? (i => G2[i] < 1.5 * (w / 256) && ok0(i)) : ok0;
+  const st = []; for (let x = 0; x < w; x++) { const i = (h - 1) * w + x; if (okk(i)) { mask[i] = 1; st.push(i); } }
+  while (st.length) { const i = st.pop(), x = i % w, y = (i / w) | 0; for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) if (j >= 0 && !mask[j] && y > h * 0.42 && okk(j)) { mask[j] = 1; st.push(j); } }
+  if (opq) { /* if the shirt run reaches the side edges high up it has leaked into a plain backdrop: keep only the bottom strip */
+    let leak = false; for (let y = 0; y < h * 0.66 && !leak; y++) for (let x = 0; x < 3; x++) if (mask[y * w + x] || mask[y * w + w - 1 - x]) { leak = true; break; }
+    if (leak) for (let y = 0; y < h * 0.86; y++) for (let x = 0; x < w; x++) mask[y * w + x] = 0;
+  }
+  const ls = []; for (let i = 0; i < n; i++) if (mask[i]) ls.push(L[i]); if (ls.length < w * 1.5) return false;
+  ls.sort((a, b) => a - b); const ref = ls[Math.floor(ls.length * 0.9)] || 245, lo = ls[Math.floor(ls.length * 0.02)] || 180;
+  for (let i = 0; i < n; i++) if (mask[i]) {
+    let k = L[i] / ref; k = Math.max(0, Math.min(1.08, 1 - (1 - k) * 2.3));
+    const hi = Math.max(0, L[i] - ref) / 12;
+    for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.max(0, Math.min(255, rgb[c] * (0.34 + 0.66 * k) + 255 * hi * 0.4));
+  }
+  return true;
+}
+function pnHex(c) { const n = parseInt(String(c).replace('#', '').slice(0, 6), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function pnTint(img) {
+  try {
+    if (!img || img.dataset.pnDone === '1') return;
+    const id = img.getAttribute('data-pr'), c1 = img.getAttribute('data-c1') || '#586172', key = id + '|' + c1;
+    img.dataset.pnDone = '1';
+    if (PN_CACHE.has(key)) { img.src = PN_CACHE.get(key); return; }
+    if (!img.naturalWidth) return;
+    const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+    const d = cx.getImageData(0, 0, cv.width, cv.height);
+    if (!pnShirtTint(d.data, cv.width, cv.height, pnHex(c1), (+String(id).slice(3)) >= 395)) return;
+    cx.putImageData(d, 0, 0);
+    cv.toBlob(b => { if (!b) return; const u = URL.createObjectURL(b); PN_CACHE.set(key, u); if (PN_CACHE.size > 500) { const k0 = PN_CACHE.keys().next().value; try { URL.revokeObjectURL(PN_CACHE.get(k0)); } catch (e) { } PN_CACHE.delete(k0); } if (img.isConnected) img.src = u; }, 'image/webp', 0.9);
+  } catch (e) { /* tainted canvas or missing support: the plain picture stays */ }
+}
 const PORTRAIT_USE = {};
 function portraitFromGroup(group) {
   const arr = PLAYER_PORTRAITS[group];
   if (!arr || !arr.length) return null;
-  let min = Infinity; arr.forEach(id => { min = Math.min(min, PORTRAIT_USE[id] || 0); });
-  const id = pick(arr.filter(x => (PORTRAIT_USE[x] || 0) === min));
+  /* new-style portraits are favoured (about 4 in 5 picks) so they show up first; the old photos stay in the mix */
+  const npn = arr.filter(isPN), use = npn.length && Math.random() < 0.8 ? npn : arr;
+  let min = Infinity; use.forEach(id => { min = Math.min(min, PORTRAIT_USE[id] || 0); });
+  const id = pick(use.filter(x => (PORTRAIT_USE[x] || 0) === min));
   PORTRAIT_USE[id] = (PORTRAIT_USE[id] || 0) + 1;
   return id;
 }
@@ -2528,7 +2580,7 @@ function promoteYouth(G, pid) {
   const t = G.teams[G.myTeam];
   const i = t.youth.findIndex(p => p.id === pid);
   if (i < 0) return { ok: false, msg: 'Not in the academy.' };
-const p = t.youth.splice(i, 1)[0]; p.reserve = firstTeamFull(t);
+const p = t.youth.splice(i, 1)[0]; p.reserve = true;
   p.clubs.push({ id: t.id, from: G.season });
   t.squad.push(p);
   t.wageBill = wageOf(t);
@@ -2867,7 +2919,7 @@ function buildLoanMarket(G) {   G.loanMarket = [];   G.teams.forEach(t => {     
   G.freeAgents = G.freeAgents.slice(-24); buildLoanMarket(G);
 }
 
-function lastMoveHTML(G, p) {   const lm = p.lastMove, cl = p.clubs || [];   let from = lm ? lm.from : null, to = lm ? lm.to : null, fee = lm ? lm.fee : null, free = lm ? !!lm.free : false, season = lm ? lm.season : null;   if (!lm || to == null) {   /* older saves: work it out from club history */     if (cl.length < 2) return '';     from = cl[cl.length - 2].id; to = cl[cl.length - 1].id; season = cl[cl.length - 1].from; fee = null;   } else if (from == null) {     if (cl.length >= 2) from = cl[cl.length - 2].id;   }   const a = from != null ? teamById(G, from) : null, b = to != null ? teamById(G, to) : null;   if (!b) return '';   const price = free ? 'free transfer' : fee == null ? '' : fee > 0 ? 'for ' + money(fee) : 'fee undisclosed';   const chip = t => `<span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle">${crestHTML(t, 20)}<b>${esc(t.s)}</b></span>`;   return `<p style="margin:0 0 6px;font-size:13px;color:var(--dim);display:flex;align-items:center;flex-wrap:wrap;gap:6px">Last move: ${a ? chip(a) : '<b>Free agent</b>'} ➡️ ${chip(b)}${price ? ' <span>' + price + '</span>' : ''}${season != null ? ' <span>· ' + seasonLabel(season) + '</span>' : ''}</p>`; } function logTransfer(G, p, fromId, toId, fee) {   p.lastMove = { from: fromId, to: toId, fee: fee || 0, season: G.season };
+function lastMoveHTML(G, p) {   const lm = p.lastMove;   if (!lm || lm.to == null) return '';   /* p.clubs is only flavour history (prior clubs are invented), never used to guess a move */   let from = lm.from, to = lm.to, fee = lm.fee, free = !!lm.free, season = lm.season;   const a = from != null ? teamById(G, from) : null, b = to != null ? teamById(G, to) : null;   if (!b) return '';   const price = free ? 'free transfer' : fee == null ? '' : fee > 0 ? 'for ' + money(fee) : 'fee undisclosed';   const chip = t => `<span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle">${crestHTML(t, 20)}<b>${esc(t.s)}</b></span>`;   return `<p style="margin:0 0 6px;font-size:13px;color:var(--dim);display:flex;align-items:center;flex-wrap:wrap;gap:6px">Last move: ${a ? chip(a) : '<b>Free agent</b>'} ➡️ ${chip(b)}${price ? ' <span>' + price + '</span>' : ''}${season != null ? ' <span>· ' + seasonLabel(season) + '</span>' : ''}</p>`; } function logTransfer(G, p, fromId, toId, fee) {   p.lastMove = { from: fromId, to: toId, fee: fee || 0, season: G.season };
   G.transferLog.unshift({ season: G.season, round: G.round, pid: p.id, name: p.name, pos: p.pos, nat: p.nat, rating: p.rating, from: fromId, to: toId, fee });
   if (G.transferLog.length > 80) G.transferLog.pop();
 }
@@ -3274,7 +3326,7 @@ function ensurePastClubs(G, p, exceptId) {   p.clubs = p.clubs || [];   if (p.cl
     return { ok: false, msg: `You already have ${MAX_FOREIGN} foreign players. Sell or release one before signing another.` };
   if (terms && terms.bonus > me.budget) return { ok: false, msg: `You can't afford a ${money(terms.bonus)} signing-on fee.` };   if (me.wageBill + (terms ? terms.wage : cand.wage) > me.wageBudget) return { ok: false, msg: `Wage budget won't stretch to ${cand.name} — ${money(me.wageBill)} of ${money(me.wageBudget)} is already committed.` };
   const p = G.freeAgents.splice(i, 1)[0];
-  p.contract = terms ? terms.years : rint(1, 3); p.wantsOut = false; p.lastMove = { from: (p.clubs && p.clubs.length ? p.clubs[p.clubs.length - 1].id : null), to: me.id, fee: 0, free: true, season: G.season }; p.reserve = firstTeamFull(me);   if (terms) { p.wage = terms.wage; me.budget = Math.round((me.budget - terms.bonus) * 100) / 100; me.fin.buys += terms.bonus; }
+  p.contract = terms ? terms.years : rint(1, 3); p.wantsOut = false; p.lastMove = { from: null, to: me.id, fee: 0, free: true, season: G.season }; p.reserve = firstTeamFull(me);   if (terms) { p.wage = terms.wage; me.budget = Math.round((me.budget - terms.bonus) * 100) / 100; me.fin.buys += terms.bonus; }
   p.clubs.push({ id: me.id, from: G.season });
   me.squad.push(p);
   me.wageBill = wageOf(me);
@@ -4288,6 +4340,7 @@ function crossMove(id, wage, years) {
   try { NG = newGame(idx, JSON.parse(JSON.stringify(prev)), null, season); }
   finally { CARRY_HOOK = null; CARRY_PID = 0; }
   PID = Math.max(PID, oldPID);
+  try { carryMidSeason(old, NG, ID_MAP); } catch (e) { console.error('midseason', e); }
   /* it is the same career: inbox, news, Bathini, records, MM Coins and history all come with you */
   try {
     const mapId = x => (x != null && Object.prototype.hasOwnProperty.call(ID_MAP, x)) ? ID_MAP[x] : x;
@@ -4321,11 +4374,45 @@ function crossMove(id, wage, years) {
   NG.manager = m; NG.jobless = false; NG.board = 55; NG.boardFired = false; NG.liveMode = old.liveMode !== false;
   G = NG; window.__jobTerms = null;
   ensureMgr(G);
+  try { let g = 0; while (G.round > 0 && cupDueNow(G) && g++ < 12) playCupRound(G, false); } catch (e) { console.error('cup catch-up', e); }
   const t = G.teams[idx]; t.mgr = Object.assign(newAiMgr(t), { name: m.name, since: season, apptDay: 0 });
   news(G, 'career', `${m.name} leaves ${oldName} for ${t.n} and moves to ${natName(CUR_CC)}.`);
   mail(G, { cat: 'career', from: 'Board of Directors', subject: `Welcome to ${t.n}`, body: [`You are the new manager of ${t.n}.`, `Your reputation has opened the door to football in ${natName(CUR_CC)}. ${oldName} stay in the game as an overseas club, so you can still buy their players.`],
     rows: [['Wage', money(wage) + ' a season'], ['Contract', `${years} year${years === 1 ? '' : 's'}`], ['Runs until', `June ${m.contractEnd + 1}`]] });
   setTimeout(() => { try { showSponsors(); } catch (e) { } }, 1500);
+}
+
+/* A move mid-season keeps the league going: the table, fixtures and round of the league you join (and of the ones you leave) carry over. */
+function carryMidSeason(old, NG, idMap) {
+  const rd = old.round || 0; if (!(rd > 0)) return;
+  const mp = x => (x != null && Object.prototype.hasOwnProperty.call(idMap, x)) ? idMap[x] : null;
+  const rows = (tb, ok) => { const out = []; for (const r of tb) { const id = mp(r.id); if (id == null) return null; out.push(Object.assign({}, r, { id })); } return out; };
+  const oldCC = old.cc || 'ZA';
+  /* source leagues by country+tier: the old home league and the old overseas leagues */
+  const src = (cc, tier) => {
+    if (cc === oldCC) { if (!old.fixtures[tier]) return null; return { round: old.round, fixtures: old.fixtures[tier], table: old.tables[tier], home: true }; }
+    const L = (old.ov.leagues || []).find(l => l.cc === cc && l.tier === tier); return L ? { round: L.round, fixtures: L.fixtures, table: L.table } : null;
+  };
+  /* 1. the league you now manage in */
+  let moved = false;
+  NG.fixtures.forEach((fx, k) => {
+    const S = src(NG.cc, k); if (!S || S.fixtures.length !== fx.length) return;
+    const tb = rows(S.table); if (!tb) return;
+    const nf = S.fixtures.map((r, ri) => r.map(m => { const h = mp(m.h), a = mp(m.a); if (h == null || a == null) return null; const pl = ri < S.round; let hg = m.hg, ag = m.ag; if (pl && (hg == null || !m.played)) { const A = NG.teams[h], B = NG.teams[a]; [hg, ag] = simAbstract(teamOverall(A), teamOverall(B), 2.6); } return { h, a, hg: pl ? hg : 0, ag: pl ? ag : 0, played: pl, ev: [] }; }));
+    if (nf.some(r => r.some(m => !m))) return;
+    NG.fixtures[k] = nf; NG.tables[k] = tb; moved = true;
+    if (k === 0) NG.round = S.round;
+  });
+  if (!moved) return;
+  NG.round = Math.max(NG.round || 0, 0); NG.curDay = Math.max(NG.curDay || 0, (NG.round - 1) * DAYS_PER_ROUND + 1);
+  /* 2. leagues now overseas (the one you left, and any other country) */
+  (NG.ov.leagues || []).forEach(L => {
+    const S = src(L.cc, L.tier); if (!S || S.fixtures.length !== L.fixtures.length) return;
+    const tb = rows(S.table); if (!tb) return;
+    const nf = S.fixtures.map((r, ri) => r.map(m => { const h = mp(m.h), a = mp(m.a); if (h == null || a == null) return null; const o = { h, a }; if (ri < S.round) { o.hg = m.hg || 0; o.ag = m.ag || 0; o.played = true; } return o; }));
+    if (nf.some(r => r.some(m => !m))) return;
+    L.fixtures = nf; L.table = tb; L.round = S.round;
+  });
 }
 function rescueOffers(G) {
   const my = G.teams[G.myTeam];
@@ -4917,11 +5004,12 @@ function faceTeam(p, kit) {
   const ring = lum(c1) > 0.2 ? c1 : (lum(c2) > 0.2 ? c2 : shade(c1, 80));
   const far = Math.abs(lum(c1) - lum(c2)) > 0.18;
   const bg = far ? c2 : shade(c1, -45);
-  return { ring, bgA: shade(bg, 28), bgB: shade(bg, -55) };
+  return { ring, c1, bgA: shade(bg, 28), bgB: shade(bg, -55) };
 }
 function faceSVG(p, size, kit) {
   const s = size || 38;
   if (p && p.noFace) return silhouetteSVG(s, kit);
+  if (p && isPN(p.portrait)) { const FT = faceTeam(p, kit), tk = p.portrait + '|' + FT.c1, hit = PN_CACHE.get(tk); return `<img class="face" src="${hit || portraitSrc(p.portrait)}" width="${s}" height="${s}" style="object-fit:cover;object-position:50% 0;border-radius:6px;background:radial-gradient(circle at 50% 38%,${FT.bgA},${FT.bgB});outline:2px solid ${FT.ring};outline-offset:-2px" loading="lazy" alt="" data-pr="${p.portrait}" data-pl="${p.id}" data-c1="${FT.c1}"${hit ? ' data-pn-done="1"' : ' onload="pnTint(this)"'} onerror="portraitFail(this)">`; }
   if (p && p.portrait) return `<img class="face" src="players/${p.portrait}.jpg" width="${s}" height="${s}" style="object-fit:cover;outline:2px solid ${faceTeam(p, kit).ring};outline-offset:-2px" loading="lazy" alt="" data-pr="${p.portrait}" data-pl="${p.id}" onerror="portraitFail(this)">`;
   const f = (p && p.face) || { sk: '#5c3620', hr: 'fade', hc: '#1d1713', bd: 0, ey: 1, nose: 1 };
   const id = ++FACE_UID;
@@ -5438,7 +5526,7 @@ function ovRound(G) {
       const A = ov.teams[+m.h.slice(2)], B = ov.teams[+m.a.slice(2)];
       if (A._r == null || L.round % 8 === 0) A._r = teamOverall(A);
       if (B._r == null || L.round % 8 === 0) B._r = teamOverall(B);
-      const [hg, ag] = simAbstract(A._r, B._r, 2.6);
+      const [hg, ag] = simAbstract(A._r, B._r, 2.6); m.hg = hg; m.ag = ag; m.played = true;
       ovMatchStats(A, hg, ag, L.round % 8 === 0); ovMatchStats(B, ag, hg, L.round % 8 === 0);
       const rh = L.table.find(r => r.id === m.h), ra = L.table.find(r => r.id === m.a);
       rh.p++; ra.p++; rh.gf += hg; rh.ga += ag; ra.gf += ag; ra.ga += hg;

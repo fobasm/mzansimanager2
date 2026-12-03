@@ -5731,3 +5731,92 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
     return r;
   };
 })();
+
+/* ============================================================
+   ROUND 8: popups can never trap you (fit to screen, always-visible Continue, double-tap / Enter / Esc),
+   rating cards centred
+   ============================================================ */
+(function () {
+  const st = document.createElement('style'); st.id = 'mmR8css';
+  st.textContent = `
+.awScrim{overflow-y:auto!important;overflow-x:hidden;display:flex!important;padding:10px 10px calc(64px + env(safe-area-inset-bottom))!important;-webkit-overflow-scrolling:touch}
+.awScrim>div:not(.awConf){margin:auto!important}
+.aw3{width:min(380px,94vw)}
+#rcards{top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;transform-origin:center center!important;flex-direction:row!important;flex-wrap:wrap;justify-content:center;gap:12px!important;padding:0 10px}
+#rcards .rc-row{flex-wrap:wrap}
+.awSafe{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10050;display:none;box-shadow:0 8px 24px rgba(0,0,0,.6),0 0 0 2px rgba(242,185,40,.5);padding:10px 22px!important}
+.awSafe.on{display:block}
+.awHint{position:fixed;left:0;right:0;bottom:calc(2px + env(safe-area-inset-bottom));text-align:center;font-size:10px;letter-spacing:.08em;color:#7d8794;z-index:10049;pointer-events:none;display:none}
+.awHint.on{display:block}
+@media (max-height:560px){
+ .aw3{width:min(340px,94vw)}
+ .aw3c{padding:10px 12px 10px!important}
+ .aw3 .face{width:58px!important;height:58px!important}
+ .aw3 .who{gap:8px!important;margin:2px 0!important}
+ .aw3 .crestBox>*{width:62px!important;height:62px!important}
+ .aw3 .ttl{font-size:19px!important;margin:4px 0 1px!important}
+ .aw3 .kick{margin-bottom:2px!important}
+ .aw3 .mname{font-size:14px!important;margin-top:2px!important}
+ .aw3 p{font-size:12px!important;margin:5px 2px 2px!important;line-height:1.3!important}
+ .awSpinTop{height:66px!important;margin:0!important}
+ .awSpinTop .awSv,.awSpinTop .tsvg,.aw3 .cupI{width:48px!important;height:54px!important}
+ #rcards{top:46%!important}
+ .rcard.rcx{width:128px!important;padding:7px 7px 10px!important}
+ .rcx .rc-num{font-size:38px!important}
+ .rcx .rcx-face .face,.rcx .rcx-face svg,.rcx .rcx-face img{width:60px!important;height:60px!important}
+ .rcx .rcx-ring{width:70px!important;height:70px!important;margin:-35px 0 0 -35px!important;-webkit-mask:radial-gradient(circle,transparent 32px,#000 33px)!important;mask:radial-gradient(circle,transparent 32px,#000 33px)!important}
+ .rcx .rc-name{font-size:13px!important}.rcx .rcx-meter,.rcx .rc-pot{display:none!important}
+}
+@media (max-height:400px){.aw3 p{display:none}.aw3 .sub{font-size:11px}}`;
+  document.head.appendChild(st);
+
+  const IDS = ['aw3Go', 'awGoTrophy', 'awGo', 'totsNext', 'revNext', 'potmContinue', 'poGo', 'mpGo', 'lccNameOk'];
+  const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const overlays = () => Array.from(document.querySelectorAll('.awScrim,.awStage')).filter(vis);
+  const topOv = () => { const o = overlays(); return o.length ? o[o.length - 1] : null; };
+  function primary(ov) {
+    for (const id of IDS) { const b = ov.querySelector('#' + id); if (b) return b; }
+    const bs = Array.from(ov.querySelectorAll('button')).filter(vis);
+    return bs.find(b => /^(continue|next|got it|ok|done|close)\b/i.test(b.textContent.trim())) || ov.querySelector('.awSkip') || null;
+  }
+  function fit(ov) {
+    if (!ov.classList.contains('awScrim')) return;
+    const k = ov.querySelector('.aw3') || ov.querySelector(':scope>div:not(.awConf)'); if (!k) return;
+    k.style.zoom = ''; const c = k.firstElementChild && k.firstElementChild.offsetHeight ? k.firstElementChild : k;
+    const avail = window.innerHeight - 84, h = c.offsetHeight;
+    if (h > avail && avail > 120) k.style.zoom = Math.max(.42, avail / h).toFixed(2);
+  }
+  const safe = document.createElement('button'); safe.className = 'btn awSafe'; safe.textContent = 'Continue ▸'; safe.type = 'button';
+  const hint = document.createElement('div'); hint.className = 'awHint'; hint.textContent = 'double-tap anywhere to continue';
+  document.body.appendChild(safe); document.body.appendChild(hint);
+  safe.addEventListener('click', () => { const ov = topOv(); const b = ov && primary(ov); if (b) b.click(); });
+  function tick() {
+    try {
+      const o = overlays(); o.forEach(fit);
+      const ov = o[o.length - 1], b = ov && primary(ov);
+      let show = false;
+      if (b) { const r = b.getBoundingClientRect(); show = r.bottom > window.innerHeight - 4 || r.top < 0 || r.right < 0 || r.left > window.innerWidth; }
+      safe.classList.toggle('on', !!show);
+      hint.classList.toggle('on', !!b && ov.classList.contains('awScrim'));
+    } catch (e) { }
+  }
+  setInterval(tick, 400); window.addEventListener('resize', tick); window.addEventListener('orientationchange', () => setTimeout(tick, 250));
+  new MutationObserver(() => setTimeout(tick, 60)).observe(document.body, { childList: true });
+
+  function act(e) {
+    const ov = topOv();
+    if (ov) { if (e.target.closest && e.target.closest('button,a,input,select,textarea')) return; const b = primary(ov); if (b) { e.preventDefault && e.preventDefault(); b.click(); } return; }
+    const sc = document.getElementById('scrim');
+    if (sc && !sc.hidden && e.target === sc && typeof modalLock !== 'undefined' && !modalLock) { try { closeModal(); } catch (er) { } }
+  }
+  let lt = 0, lx = 0, ly = 0;
+  document.addEventListener('pointerup', e => {
+    if (e.pointerType === 'mouse') return; const now = Date.now();
+    if (now - lt < 340 && Math.hypot(e.clientX - lx, e.clientY - ly) < 45) { lt = 0; act(e); } else { lt = now; lx = e.clientX; ly = e.clientY; }
+  }, true);
+  document.addEventListener('dblclick', act, true);
+  document.addEventListener('keydown', e => {
+    if (!/^(Enter|Escape| )$/.test(e.key)) return; if (/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+    const ov = topOv(); if (!ov) return; const b = primary(ov); if (b) { e.preventDefault(); b.click(); }
+  });
+})();
