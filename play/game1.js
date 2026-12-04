@@ -1327,7 +1327,7 @@ function natFor(club, foreignSlot) {
 
 const SQUAD_PLAN = ['GK','GK','GK','RB','RB','CB','CB','CB','CB','LB','LB','RWB','LWB','CDM','CDM','CM','CM','CM','CAM','CAM','RM','LM','RW','LW','ST','ST','CF'];
 
-function makeSquad(club, season) {
+function makeSquad0(club, season) {
     const foreigners = rint(4, 9);
   const idx = shuffle(SQUAD_PLAN.map((_, i) => i)).slice(0, foreigners);
   const foreignSet = new Set(idx);
@@ -1339,6 +1339,21 @@ function makeSquad(club, season) {
     const str = (club.gs != null ? club.gs : club.base) + (i % 8 === 0 ? 0.5 : i % 7 === 6 ? -1.1 : 0) + (youthClub && age < 21 ? 0.4 : 0);
     return makePlayer({ nat: natFor(club, foreignSet.has(i)), pos, age, strength: str, season, tier: club.tier != null ? club.tier : club.t });
   });
+}
+function makeSquad(club, season) { const sq = makeSquad0(club, season); diversifyStars(club, sq); return sq; }
+/* the world's best players come from everywhere: at the strongest clubs, many of the top-rated players are given a different nationality */
+const STAR_NATS = ['BR', 'BR', 'BR', 'FR', 'FR', 'FR', 'AR', 'AR', 'PT', 'PT', 'DE', 'NL', 'BE', 'NG', 'NG', 'SN', 'SN', 'MA', 'MA', 'EG', 'CI', 'GH', 'CM', 'IT', 'HR', 'UY', 'CO', 'JP', 'KR', 'US', 'DZ', 'ML', 'DK', 'NO', 'SE', 'PL', 'TR', 'RS', 'CH', 'AT', 'MX', 'GB', 'ES'];
+function diversifyStars(club, squad) {
+  try {
+    if (!club || club.gs == null || club.gs < 9.9) return;
+    const home = club.nat || HOME_NAT, foreign = () => squad.filter(p => p.nat !== home).length;
+    squad.slice().sort((a, b) => b.rating - a.rating).slice(0, 14).forEach(p => {
+      if (foreign() >= 10 || p.nat !== home || p.rating < 76 || Math.random() > 0.85) return;
+      let n = pick(STAR_NATS), g = 0; while ((n === home || (n === 'GB' && home !== 'GB' && Math.random() < 0.5)) && g++ < 6) n = pick(STAR_NATS); if (n === home) return;
+      const grp = ethnicGroupFor(n), nm = personName(n, grp);
+      p.nat = n; p.first = nm.first; p.last = nm.last; p.name = nm.first + ' ' + nm.last; p.eth = grp; p.face = makeFace(n, grp); p.portrait = portraitFromGroup(grp);
+    });
+  } catch (e) { console.error('diversifyStars', e); }
 }
 
 /* Give any player aged 20+ a plausible career before this save begins:
@@ -1778,10 +1793,15 @@ function roundsToNextWindow(G) {
   return Math.max(1, Math.round((next - d.getTime()) / 86400000));
 }
 
-const CUP_AT = [3, 6, 10, 14, 18, 22, 26];
+const CUP_AT = [6, 12, 18, 24, 30, 34, 37];   /* the final is played near the end of the season in every league */
+/* the number of cup rounds depends on how many clubs enter, but the final always lands on round 37 */
+function cupSchedule(G) {
+  try { const n = Math.max(2, Math.ceil(Math.log2((G && G.teams ? G.teams.length : 100)))); CUP_AT.length = 0; for (let i = 0; i < n; i++) CUP_AT.push(Math.round(4 + 33 * i / (n - 1))); } catch (e) { }
+}
 function buildCup(G) {
   const all = shuffle(G.teams.map(t => t.id));
   G.cup = { stage: 0, alive: all, byes: [], ties: [], done: false, winner: null, log: [] };
+  cupSchedule(G);
 }
 function cupPairStage(G) {
   const c = G.cup;
@@ -2626,10 +2646,13 @@ function cleanSheets(G, tier, n) {
 
 /* ---------------- end-of-season awards ---------------- */
 function computeSeasonAwards(G, tier, repSnap) {
-  const scorers = topScorers(G, tier, 1);
-  const goldenBoot = scorers[0] ? {
-    pid: scorers[0].p.id, name: scorers[0].p.name, clubId: scorers[0].club.id, clubName: scorers[0].club.n, goals: scorers[0].v
-  } : null;
+  const scorers = topScorers(G, tier, 12);
+  const gbTop = scorers.length ? scorers.filter(x => x.v === scorers[0].v && x.v > 0) : [];
+  const goldenBoot = gbTop[0] ? {
+    pid: gbTop[0].p.id, name: gbTop[0].p.name, clubId: gbTop[0].club.id, clubName: gbTop[0].club.n, goals: gbTop[0].v,
+    /* joint top scorers all share the award */
+    joint: gbTop.length > 1 ? gbTop.map(x => ({ pid: x.p.id, name: x.p.name, clubId: x.club.id, clubName: x.club.n })) : null
+  } : (scorers[0] ? { pid: scorers[0].p.id, name: scorers[0].p.name, clubId: scorers[0].club.id, clubName: scorers[0].club.n, goals: scorers[0].v, joint: null } : null);
 
   const pool = ratingPool(G, tier, null).sort((a, b) => b.avg - a.avg || b.apps - a.apps);
   const pos = pool[0];
@@ -2661,8 +2684,12 @@ function announceSeasonAwards(G, awards) {
   const { tier, goldenBoot, playerOfSeason, youngPlayerOfSeason, manager } = awards;
   const tierName = TIER_SHORT[tier];
   if (goldenBoot) {
-    news(G, 'season', `${goldenBoot.name} wins the ${tierName} Golden Boot with ${goldenBoot.goals} goals for ${goldenBoot.clubName}.`, { pid: goldenBoot.pid });
-    if (goldenBoot.clubId === G.myTeam) { const f = findPlayer(G, goldenBoot.pid); if (f) mail(G, { cat: 'award', from: 'Chief Executive', p: f.p, club: f.t, status: 'Golden Boot', flag: true, subject: `Golden Boot: ${goldenBoot.name}`, body: [`${goldenBoot.name} finished the season as the ${tierName}'s top scorer with ${goldenBoot.goals} goals.`, `A brilliant season in front of goal.`] }); }
+    const gbs = goldenBoot.joint || [goldenBoot];
+    gbs.forEach(w => {
+      news(G, 'season', `${w.name} wins the ${tierName} Golden Boot with ${goldenBoot.goals} goals for ${w.clubName}.`, { pid: w.pid });
+      if (w.clubId === G.myTeam) { const f = findPlayer(G, w.pid); if (f) mail(G, { cat: 'award', from: 'Chief Executive', p: f.p, club: f.t, status: 'Golden Boot', flag: true, subject: `Golden Boot: ${w.name}`, body: [`${w.name} finished the season as ${gbs.length > 1 ? 'joint top scorer of' : 'top scorer in'} the ${tierName} with ${goldenBoot.goals} goals.`, gbs.length > 1 ? `He shares the Golden Boot with ${gbs.filter(x => x.pid !== w.pid).map(x => x.name).join(' and ')}.` : `A brilliant season in front of goal.`] }); }
+    });
+    if (gbs.length > 1) news(G, 'season', `${gbs.map(x => x.name).join(' and ')} share the ${tierName} Golden Boot, level on ${goldenBoot.goals} goals.`, { pid: goldenBoot.pid });
   }
   if (playerOfSeason) {
      news(G, 'season', `${playerOfSeason.name} (${playerOfSeason.clubName}) is named ${tierName} Player of the Season, averaging ${playerOfSeason.avg.toFixed(2)} per match.`, { pid: playerOfSeason.pid });
@@ -2760,18 +2787,18 @@ function worldSeasonAwards(G) {
     const tab = cc === CUR_CC ? sortTable(G, 0) : afrTable(lg), champId = tab[0] && tab[0].id, champ = champId != null ? G.teams[champId] : null;
     rows.forEach(r => { r.perf = r.avg + 0.025 * (r.p.goals || 0) + 0.015 * (r.p.assists || 0) + (POS_GROUP[r.p.pos] === 'GK' ? 0.03 * (r.p.cs || 0) : 0) + (r.club.id === champId ? 0.2 : 0); });
     rows.sort((x, y) => y.perf - x.perf);
-    const best = rows[0], gb = rows.slice().sort((x, y) => (y.p.goals || 0) - (x.p.goals || 0) || (y.p.assists || 0) - (x.p.assists || 0))[0], yp = rows.find(r => r.p.age <= 23);
+    const best = rows[0], gbSorted = rows.slice().sort((x, y) => (y.p.goals || 0) - (x.p.goals || 0) || (y.p.assists || 0) - (x.p.assists || 0)), gb = gbSorted[0], gbAll = gbSorted.filter(r => (r.p.goals || 0) === (gb.p.goals || 0) && (gb.p.goals || 0) > 0), yp = rows.find(r => r.p.age <= 23);
     const xi = pickFormationXI(rows.map(r => ({ p: r.p, club: r.club, avg: r.avg, apps: r.apps })));
     const mk = r => r && Object.assign({ pid: r.p.id, name: r.p.name, club: r.club.n, nat: r.p.nat, pos: r.p.pos, age: r.p.age, rating: r.p.rating, apps: r.p.apps || 0, g: r.p.goals || 0, a: r.p.assists || 0, cs: r.p.cs || 0, avg: r.avg }, awFace(r.p));
-    L.leagues[key] = { season, cc, league, champ: champ ? champ.n : '', pos: mk(best), gb: mk(gb), yp: mk(yp), xi: xi.map(x => ({ pid: x.p.id, name: x.p.name, pos: x.p.pos, club: x.club.n })) };
+    L.leagues[key] = { season, cc, league, champ: champ ? champ.n : '', pos: mk(best), gb: mk(gb), gbAll: gbAll.length > 1 ? gbAll.map(r => ({ pid: r.p.id, name: r.p.name, club: r.club.n })) : null, yp: mk(yp), xi: xi.map(x => ({ pid: x.p.id, name: x.p.name, pos: x.p.pos, club: x.club.n })) };
     const skip = cc === CUR_CC && myTop;   /* the older season awards already cover your own top flight */
     if (!skip) {
       awAdd(best.p, season, 'Player of the Season', '⭐', `${league} · ${best.club.n}`);
-      awAdd(gb.p, season, 'Golden Boot', '⚽', `${league} · ${gb.p.goals || 0} goals`);
+      (gbAll.length > 1 ? gbAll : [gb]).forEach(r => awAdd(r.p, season, 'Golden Boot', '⚽', `${league} · ${r.p.goals || 0} goals${gbAll.length > 1 ? ' (joint)' : ''}`));
       if (yp) awAdd(yp.p, season, 'Young Player of the Season', '🌱', `${league} · ${yp.club.n}`);
       xi.forEach(x => awAdd(x.p, season, 'Team of the Season', '🏅', `${league} · ${x.club.n}`));
       news(G, 'season', `${best.p.name} (${best.club.n}) is named ${league} Player of the Season.`, { pid: best.p.id });
-      news(G, 'season', `${gb.p.name} (${gb.club.n}) wins the ${league} Golden Boot with ${gb.p.goals || 0} goals.`, { pid: gb.p.id });
+      (gbAll.length > 1 ? gbAll : [gb]).forEach(r => news(G, 'season', `${r.p.name} (${r.club.n}) wins the ${league} Golden Boot with ${r.p.goals || 0} goals.`, { pid: r.p.id }));
     }
   });
 }
@@ -2811,7 +2838,9 @@ function worldAwardsCompute(G, year) {
   if (!mm.length) { awCcs(G).forEach(cc => { const tab = cc === CUR_CC ? sortTable(G, 0) : (G.ov.leagues.find(x => x.cc === cc && x.tier === 0) ? afrTable(G.ov.leagues.find(x => x.cc === cc && x.tier === 0)) : []); const r0 = tab[0], t = r0 && G.teams[r0.id]; if (t && r0.p > 0) mm.push({ t, sc: r0.pts / r0.p * 4 + gauss(), w: [`${tierNamesFor(cc)[0]} leaders at the turn of the year`] }); }); }
   mm.sort((x, y) => y.sc - x.sc);
   const mg = mm[0] ? (m => { const mine = m.t.id === G.myTeam; return { name: mine ? G.manager.name : clubMgr(m.t).name, club: m.t.n, mine, honours: m.w, nat: mine ? G.manager.nat : (clubMgr(m.t).nat || null) }; })(mm[0]) : null;
-  const rec = { year, season: pv, list, mgr: mg };
+  /* Team of the Year: best 4-3-3 from everyone who was scored this year (one per slot, no repeats) */
+  const xi = []; { const used = new Set(); [['GK', 1], ['DEF', 4], ['MID', 3], ['ATT', 3]].forEach(([g, n]) => { rows.filter(r => (POS_GROUP[r.pos] || 'MID') === g && !used.has(r.pid)).slice(0, n).forEach(r => { used.add(r.pid); const c = Object.assign({}, r); delete c.honours; xi.push(c); }); }); }
+  const rec = { year, season: pv, list, mgr: mg, xi };
   L.world.push(rec); if (L.world.length > 40) L.world.shift();
   const win = list[0], f = findPlayer(G, win.pid);
   if (f) awAdd(f.p, year, 'Best Player in the World', '👑', `${year}`);
@@ -5271,7 +5300,7 @@ const KIT_STYLE_OVERRIDE = {
 };
 const CLUBS_EN = [{"n": "Blue Manchester", "s": "Blue Man", "nick": "The Sky Blues", "city": "Manchester", "t": 0, "base": 9.7, "fin": 150, "youth": 5, "c1": "#6cabdd", "c2": "#ffffff", "scout": "EUR"}, {"n": "Liverpool United", "s": "Liverpool", "nick": "The Reds", "city": "Liverpool", "t": 0, "base": 9.5, "fin": 120, "youth": 4, "c1": "#c8102e", "c2": "#ffffff", "scout": "EUR"}, {"n": "Red London FC", "s": "Red London", "nick": "The Gunners", "city": "London", "t": 0, "base": 9.4, "fin": 115, "youth": 5, "c1": "#d6141c", "c2": "#ffffff", "scout": "EUR"}, {"n": "Red Manchester", "s": "Red Man", "nick": "The Red Devils", "city": "Manchester", "t": 0, "base": 9.2, "fin": 105, "youth": 5, "c1": "#cf1a1a", "c2": "#111111", "scout": "EUR"}, {"n": "Blue London FC", "s": "Blue London", "nick": "The Blues", "city": "London", "t": 0, "base": 9.1, "fin": 100, "youth": 4, "c1": "#1a4fc4", "c2": "#ffffff", "scout": "EUR"}, {"n": "White London FC", "s": "White London", "nick": "The Lilywhites", "city": "London", "t": 0, "base": 8.8, "fin": 85, "youth": 4, "c1": "#ffffff", "c2": "#14224d", "scout": "EUR"}, {"n": "Newcastle Tyne FC", "s": "Newcastle", "nick": "The Magpies", "city": "Newcastle", "t": 0, "base": 8.5, "fin": 62, "youth": 3, "c1": "#ffffff", "c2": "#111111", "scout": "EUR"}, {"n": "Aston Birmingham", "s": "Aston Brum", "nick": "The Villans", "city": "Birmingham", "t": 0, "base": 8.3, "fin": 52, "youth": 3, "c1": "#7a1f3d", "c2": "#8fc3e8", "scout": "EUR"}, {"n": "Brighton Blue", "s": "Brighton", "nick": "The Seagulls", "city": "Brighton", "t": 0, "base": 7.6, "fin": 38, "youth": 3, "c1": "#0f5fb5", "c2": "#ffffff", "scout": "EUR"}, {"n": "Everton United", "s": "Everton", "nick": "The Toffees", "city": "Liverpool", "t": 0, "base": 7.5, "fin": 36, "youth": 4, "c1": "#1f4aa8", "c2": "#ffffff", "scout": "EUR"}, {"n": "The Palace", "s": "Palace", "nick": "The Eagles", "city": "London", "t": 0, "base": 7.4, "fin": 32, "youth": 3, "c1": "#1b4fa0", "c2": "#d3141c", "scout": "EUR"}, {"n": "West Fulham FC", "s": "West Fulham", "nick": "The Cottagers", "city": "London", "t": 0, "base": 7.3, "fin": 34, "youth": 3, "c1": "#ffffff", "c2": "#111111", "scout": "EUR"}, {"n": "West London", "s": "West London", "nick": "The Bees", "city": "London", "t": 0, "base": 7.2, "fin": 30, "youth": 3, "c1": "#e30613", "c2": "#ffffff", "scout": "EUR"}, {"n": "Nottingham United", "s": "Nottingham", "nick": "The Tricky Trees", "city": "Nottingham", "t": 0, "base": 7.0, "fin": 30, "youth": 3, "c1": "#d3141c", "c2": "#ffffff", "scout": "EUR"}, {"n": "New Leeds", "s": "New Leeds", "nick": "The Whites", "city": "Leeds", "t": 0, "base": 7.0, "fin": 28, "youth": 3, "c1": "#ffffff", "c2": "#1d4fa1", "scout": "EUR"}, {"n": "Old Sunderland", "s": "Sunderland", "nick": "The Black Cats", "city": "Sunderland", "t": 0, "base": 6.4, "fin": 22, "youth": 3, "c1": "#e11b22", "c2": "#ffffff", "scout": "EUR"}, {"n": "Bournemouth Red-Black", "s": "Bournemouth", "nick": "The Cherries", "city": "Bournemouth", "t": 0, "base": 6.3, "fin": 20, "youth": 3, "c1": "#d9151d", "c2": "#111111", "scout": "EUR"}, {"n": "Ipswich Blue", "s": "Ipswich", "nick": "The Tractor Boys", "city": "Ipswich", "t": 0, "base": 6.2, "fin": 20, "youth": 3, "c1": "#1b4fa0", "c2": "#ffffff", "scout": "EUR"}, {"n": "New Coventry", "s": "Coventry", "nick": "The Phoenix", "city": "Coventry", "t": 0, "base": 6.1, "fin": 18, "youth": 2, "c1": "#7fc4ee", "c2": "#ffffff", "scout": "EUR"}, {"n": "Hull Amber", "s": "Hull", "nick": "The Tigers", "city": "Hull", "t": 0, "base": 6.0, "fin": 18, "youth": 2, "c1": "#f5a800", "c2": "#111111", "scout": "EUR"}, {"n": "South of Hampton", "s": "Hampton", "nick": "The Saints", "city": "Southampton", "t": 1, "base": 6.2, "fin": 9, "youth": 4, "c1": "#d81e24", "c2": "#ffffff", "scout": "EUR"}, {"n": "Portsmouth City", "s": "Portsmouth", "nick": "Pompey", "city": "Portsmouth", "t": 1, "base": 6.0, "fin": 9, "youth": 3, "c1": "#10265f", "c2": "#ffffff", "scout": "EUR"}, {"n": "White City Rangers", "s": "White City", "nick": "The Hoops", "city": "London", "t": 1, "base": 5.9, "fin": 8, "youth": 3, "c1": "#1f56b0", "c2": "#ffffff", "scout": "EUR"}, {"n": "Millwall United", "s": "Millwall", "nick": "The Lions", "city": "London", "t": 1, "base": 5.8, "fin": 8, "youth": 2, "c1": "#0b1e47", "c2": "#ffffff", "scout": "EUR"}, {"n": "Old Norwich", "s": "Norwich", "nick": "The Canaries", "city": "Norwich", "t": 1, "base": 5.7, "fin": 8, "youth": 3, "c1": "#f4e300", "c2": "#0a8a3c", "scout": "EUR"}, {"n": "Middlesbrough Red", "s": "Middlesbrough", "nick": "Boro", "city": "Middlesbrough", "t": 1, "base": 5.6, "fin": 7, "youth": 3, "c1": "#dc1f26", "c2": "#ffffff", "scout": "EUR"}, {"n": "Cardiff Blue", "s": "Cardiff", "nick": "The Bluebirds", "city": "Cardiff", "t": 1, "base": 5.5, "fin": 7, "youth": 2, "c1": "#1f5fb0", "c2": "#ffffff", "scout": "EUR"}, {"n": "Charlton FC", "s": "Charlton", "nick": "The Addicks", "city": "London", "t": 1, "base": 5.4, "fin": 6, "youth": 3, "c1": "#d4141c", "c2": "#ffffff", "scout": "EUR"}, {"n": "Blackburn City", "s": "Blackburn", "nick": "The Riversiders", "city": "Blackburn", "t": 1, "base": 5.4, "fin": 6, "youth": 3, "c1": "#5fb3e8", "c2": "#ffffff", "scout": "EUR"}, {"n": "Bolton United", "s": "Bolton", "nick": "The Trotters", "city": "Bolton", "t": 1, "base": 5.2, "fin": 6, "youth": 2, "c1": "#ffffff", "c2": "#1c2c5b", "scout": "EUR"}, {"n": "Bristol United", "s": "Bristol", "nick": "The Robins", "city": "Bristol", "t": 1, "base": 5.2, "fin": 5, "youth": 2, "c1": "#d8141c", "c2": "#ffffff", "scout": "EUR"}, {"n": "Birmingham Blue", "s": "Birmingham", "nick": "The Bluenoses", "city": "Birmingham", "t": 1, "base": 5.1, "fin": 5, "youth": 2, "c1": "#1b4fb5", "c2": "#ffffff", "scout": "EUR"}, {"n": "Wrex of Wales", "s": "Wrex", "nick": "The Red Dragons", "city": "Wrexham", "t": 1, "base": 5.0, "fin": 5, "youth": 1, "c1": "#d3141c", "c2": "#0c6b3a", "scout": "EUR"}, {"n": "Bromwich Town", "s": "Bromwich", "nick": "The Baggies", "city": "West Bromwich", "t": 1, "base": 4.9, "fin": 5, "youth": 2, "c1": "#14285e", "c2": "#ffffff", "scout": "EUR"}, {"n": "Westham Ballers", "s": "Westham", "nick": "The Hammers", "city": "London", "t": 1, "base": 4.9, "fin": 4, "youth": 4, "c1": "#7a1f3d", "c2": "#8fc3e8", "scout": "EUR"}, {"n": "Burnley Claret", "s": "Burnley", "nick": "The Clarets", "city": "Burnley", "t": 1, "base": 4.7, "fin": 4, "youth": 2, "c1": "#6c1d45", "c2": "#8fd0ea", "scout": "EUR"}, {"n": "Da Wolves", "s": "Da Wolves", "nick": "The Wanderers", "city": "Wolverhampton", "t": 1, "base": 4.6, "fin": 4, "youth": 2, "c1": "#f5b800", "c2": "#111111", "scout": "EUR"}, {"n": "Lincoln Stars", "s": "Lincoln", "nick": "The Imps", "city": "Lincoln", "t": 1, "base": 4.5, "fin": 3.5, "youth": 1, "c1": "#d3141c", "c2": "#ffffff", "scout": "EUR"}, {"n": "New Derby", "s": "New Derby", "nick": "The Rams", "city": "Derby", "t": 1, "base": 4.4, "fin": 3.5, "youth": 2, "c1": "#ffffff", "c2": "#111111", "scout": "EUR"}, {"n": "New Sheffield", "s": "New Sheffield", "nick": "The Blades", "city": "Sheffield", "t": 1, "base": 4.3, "fin": 3, "youth": 1, "c1": "#d8141c", "c2": "#ffffff", "scout": "EUR"}];
 /* global strength (same scale for every country): English clubs sit above their South African counterparts. 'base' stays the 0-10 reputation scale */
-(function(){ const GS = [12.64, 12.31, 12.31, 11.97, 11.97, 11.63, 10.95, 10.61, 10.27, 10.1, 9.93, 9.93, 9.86, 9.8, 9.76, 9.73, 9.69, 9.66, 9.63, 9.59, 9.25, 9.17, 9.08, 8.99, 8.9, 8.81, 8.72, 8.63, 8.54, 8.45, 8.36, 8.27, 8.18, 8.09, 8.01, 7.92, 7.83, 7.74, 7.65, 7.56]; CLUBS_EN.forEach((c, i) => { c.gs = GS[i]; }); })();
+(function(){ const GS = [11.63, 12.64, 12.31, 12.31, 11.97, 11.97, 10.95, 10.61, 10.27, 10.1, 9.93, 9.93, 9.86, 9.8, 9.76, 9.73, 9.69, 9.66, 9.63, 9.59, 9.25, 9.17, 9.08, 8.99, 8.9, 8.81, 8.72, 8.63, 8.54, 8.45, 8.36, 8.27, 8.18, 8.09, 8.01, 7.92, 7.83, 7.74, 7.65, 7.56]; CLUBS_EN.forEach((c, i) => { c.gs = GS[i]; }); })();
 Object.assign(CREST_IMGS, {
 "Blue Manchester|Blue Man": "img/crests/en-blue-manchester-cb1877.webp",
 "Liverpool United|Liverpool": "img/crests/en-liverpool-united-0e0d93.webp",
@@ -5430,6 +5459,14 @@ const EN_HIDDEN_TABS = ['africa', 'nations', 'world', 'cities'];
    Prices and wages scale with OV_MULT, from the point of view of the country you manage in. */
 const WORLD_CCS = ['ZA', 'GB', 'ES', 'EG', 'MA', 'DZ'];
 const AFR_CCS = ['ZA', 'EG', 'MA', 'DZ'];
+/* saves from before Egypt, Morocco and Algeria had real leagues still carry their old placeholder clubs: drop them once no continental tie refers to them */
+function migrateR9(G) {
+  if (!G || !G.africa || !G.africa.leagues) return;
+  const dead = G.africa.leagues.filter(L => isAfr(L.code)).map(L => L.code); if (!dead.length) return;
+  const live = JSON.stringify([G.africa.caf, G.africa.confed, G.africa.ekc, G.africa.ecc].filter(Boolean)), re = new RegExp('"(' + dead.join('|') + ')\\d+"');
+  if (re.test(live)) return;
+  G.africa.leagues = G.africa.leagues.filter(L => !isAfr(L.code)); G.africa.squadCache = {};
+}
 function isAfr(cc) { return AFR_CCS.indexOf(cc) >= 0; }
 const WORLD = {
   ZA: { nat: 'ZA', region: 'AFR', name: 'South Africa', demo: 'South African', cup: 'Thatbank Cup', cupN: 80, scout: { AFR: 1, EUR: 0, SAM: 0, ASIA: 0, NAM: 0 }, regions: ['South Africa', 'Rest of Africa', 'Europe'] },
@@ -6623,7 +6660,7 @@ function load(n) {
       } catch (eb) { }
     }
     if (!d) return false;
-    setCountry(d.G.cc || 'ZA'); G = d.G; SEED = d.seed; PID = d.pid; slot = want; try { kitFixAll(G); } catch (e) { } try { ensureMM(G); } catch (e) { }
+    setCountry(d.G.cc || 'ZA'); G = d.G; SEED = d.seed; PID = d.pid; slot = want; try { kitFixAll(G); } catch (e) { } try { migrateR9(G); } catch (e) { console.error('migrateR9', e); } cupSchedule(G); try { ensureMM(G); } catch (e) { }
     G.teams.forEach(t => { t.fin = t.fin || newFin(); t.youth = t.youth || []; t.squad.forEach(p => { p.value = valueOf(p); if (p.portrait) PORTRAIT_USE[p.portrait] = (PORTRAIT_USE[p.portrait] || 0) + 1; }); ensureLineup(t); });     G.watchlist = G.watchlist || []; G.pendingBids = G.pendingBids || []; G.pendingLoanOffers = G.pendingLoanOffers || []; seedAiClauses(G); try { updateOutgoingScouting(G); } catch (e) { }
     if (!G.africa) { initAfrica(G); initAfcon(G); buildCAF(G); }
     try { if (!G.ov) initOverseas(G); else ovEnsure(G); linkOverseas(G); injectRealPlayers(G); G.ov.teams.forEach(t => { t.fin = t.fin || newFin(); t.squad.forEach(p => { p.value = valueOf(p); }); ensureLineup(t); }); } catch (e) { console.error('overseas', e); }

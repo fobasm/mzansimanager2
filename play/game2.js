@@ -259,7 +259,7 @@ function playerAwards(p) {
   ((G.records && G.records.seasons) || []).forEach(s => {
     const a = s.awards; if (!a) return;
     [['goldenBoot', 'Golden Boot', '⚽'], ['playerOfSeason', 'Player of the Season', '⭐'], ['youngPlayerOfSeason', 'Young Player of the Season', '🌱']].forEach(([k, l, ic]) => {
-      if (a[k] && a[k].pid === p.id) out.push({ season: s.season, tier: a.tier, label: l, icon: ic, note: k === 'goldenBoot' ? a[k].goals + ' goals' : (a[k].clubName || '') });
+      if (a[k] && (a[k].pid === p.id || (k === 'goldenBoot' && (a[k].joint || []).some(j => j.pid === p.id)))) out.push({ season: s.season, tier: a.tier, label: l, icon: ic, note: k === 'goldenBoot' ? a[k].goals + ' goals' + (a[k].joint ? ' (joint)' : '') : (a[k].clubName || '') });
     });
   });
   (p.tots || []).forEach(t => out.push({ season: t.season, tier: t.tier, label: 'Team of the Season', icon: '🏅', note: t.club || '' }));
@@ -293,7 +293,7 @@ function doEndSeason2() {
     <dt>${CAF_NAME}</dt><dd>${s.caf ? esc(s.caf) : '—'}</dd>`}
     ${!isEuro(CUR_CC) ? '' : `<dt>${EKC_NAME}</dt><dd>${s.ekc ? esc(s.ekc) : '—'}</dd><dt>${ECC_NAME}</dt><dd>${s.ecc ? esc(s.ecc) : '—'}</dd>`}
     ${s.afcon ? `<dt>${AFCON_NAME}</dt><dd>${flagSVG(s.afcon)} ${esc(natName(s.afcon))}</dd>` : ''}
-    ${s.awards && s.awards.goldenBoot ? `<dt>Golden Boot</dt><dd>${awPF(s.awards.goldenBoot.pid)}${esc(s.awards.goldenBoot.name)} · ${s.awards.goldenBoot.goals} goals</dd>` : ''}
+    ${s.awards && s.awards.goldenBoot ? `<dt>Golden Boot</dt><dd>${awPF(s.awards.goldenBoot.pid)}${esc((s.awards.goldenBoot.joint || [s.awards.goldenBoot]).map(x => x.name).join(' & '))} · ${s.awards.goldenBoot.goals} goals</dd>` : ''}
     ${s.awards && s.awards.playerOfSeason ? `<dt>Player of the Season</dt><dd>${awPF(s.awards.playerOfSeason.pid)}${esc(s.awards.playerOfSeason.name)} · ${s.awards.playerOfSeason.avg.toFixed(2)} avg rating</dd>` : ''}
     ${s.awards && s.awards.youngPlayerOfSeason ? `<dt>Young Player of the Season</dt><dd>${awPF(s.awards.youngPlayerOfSeason.pid)}${esc(s.awards.youngPlayerOfSeason.name)} · ${s.awards.youngPlayerOfSeason.age} years old</dd>` : ''}
     ${s.awards && s.awards.manager && s.awards.manager.delta > 0 ? `<dt>Manager of the Season</dt><dd>${esc(s.awards.manager.clubName)} · ${ordinal(s.awards.manager.pos)} place</dd>` : ''}
@@ -1878,9 +1878,9 @@ function txRow(p, club, opts) {
   </div>
   ${!winOpen ? `<div class="panel"><div class="pad" style="display:flex;justify-content:flex-end"><button class="btn ghost sm" id="skipWindow">Skip to next window</button></div></div>` : ''}`;
 
-  const sections = [['search', 'Player search'], ['fa', 'Free agents'], ['scout', 'Scouting board' + (Object.keys(G.scoutBoard || {}).length ? ' (' + Object.keys(G.scoutBoard).length + ')' : '')], ['bids', 'Offers' + ((bids.length + loanOffers.length) ? ' (' + (bids.length + loanOffers.length) + ')' : '')],
+  const sections = [['search', 'Player search'], ['fa', 'Free agents'], ['hist', 'Transfer history'], ['bids', 'Offers' + ((bids.length + loanOffers.length) ? ' (' + (bids.length + loanOffers.length) + ')' : '')],
     ['listed', 'Listed players'], ['sell', 'Sell players'], ['watch', 'Shortlist' + ((G.watchlist || []).length ? ' (' + G.watchlist.length + ')' : '')],
-    ['loans', 'Loans'], ['hist', 'Transfer history'], ['top', 'Leaderboards']];
+    ['loans', 'Loans'], ['scout', 'Scouting board' + (Object.keys(G.scoutBoard || {}).length ? ' (' + Object.keys(G.scoutBoard).length + ')' : '')], ['top', 'Leaderboards']];
   html += `<div class="txtabs">${sections.map(([k, l]) => `<button class="txtab ${txSection === k ? 'on' : ''}" data-txsec="${k}">${l.replace(/ \((\d+)\)$/, ' <i class="txn">$1</i>')}</button>`).join('')}</div>`;
 
   if (txSection === 'scout') {
@@ -4418,6 +4418,7 @@ function awardsUiTick() {
 }
 (function () { const r0 = render; render = function () { const r = r0.apply(this, arguments); try { awardsUiTick(); } catch (e) { console.error('awards ui', e); } return r; }; })();
 function showWorldAwards(year) {
+  if (document.querySelector('.awScrim,.cnt')) { awStageBusy = true; setTimeout(() => showWorldAwards(year), 600); return; }
   const rec = ((G.awardLog && G.awardLog.world) || []).find(w => w.year === year); if (!rec) { awStageBusy = false; return; }
   awStageBusy = true;
   const st = { skip: false }, w = ms => new Promise(r => { if (st.skip) return r(); const id = setTimeout(r, ms); st.wake = () => { clearTimeout(id); r(); }; });
@@ -4466,7 +4467,7 @@ function showWorldAwards(year) {
     det.innerHTML = `<div class="awWinName">${esc(win.name)} ${win.nat ? flagSVG(win.nat, 22) : ''}</div><div class="awWinSub">${awCrest(win.club, 15)} ${esc(win.club)} · ${esc(win.league || '')} · season ${seasonLabel(rec.season)}</div>
       <div class="awTiles"><div class="awTile"><b>${win.apps}</b>appearances</div><div class="awTile"><b>${win.g}</b>goals</div><div class="awTile"><b>${win.a}</b>assists</div><div class="awTile"><b>${win.cs}</b>clean sheets</div></div>
       <div class="awHon">${(win.honours.length ? win.honours : ['A standout season for club and country']).map((h, i) => `<div style="animation-delay:${0.6 + i * 0.35}s">🏅 ${esc(h)}</div>`).join('')}</div>
-      <div class="awBtns">${rec.mgr ? '<button class="awBtn" id="awMgrBtn">Manager of the Year ›</button>' : ''}<button class="awBtn alt" id="awDone">Continue</button></div>`;
+      <div class="awBtns">${rec.xi && rec.xi.length ? '<button class="awBtn" id="awXiBtn">Team of the Year ›</button>' : ''}${rec.mgr ? '<button class="awBtn" id="awMgrBtn">Manager of the Year ›</button>' : ''}<button class="awBtn alt" id="awDone">Continue</button></div>`;
     body.appendChild(det); det.scrollIntoView({ behavior: 'smooth', block: 'end' });
     const toMgr = () => {
       const m = rec.mgr; body.innerHTML = `<div class="awKick">Also honoured</div><div class="awTitle" style="font-size:clamp(24px,7vw,40px)">Manager of the Year<br>${year}</div>
@@ -4474,6 +4475,13 @@ function showWorldAwards(year) {
         <div class="awHon" style="width:100%;margin-top:6px">${m.honours.map((h, i) => `<div style="animation-delay:${0.8 + i * 0.3}s">🏆 ${esc(h)}</div>`).join('')}</div></div><div class="awBtns"><button class="awBtn" id="awDone2">Continue</button></div>`;
       flash(); confetti(); body.querySelector('#awDone2').onclick = close;
     };
+    const toXi = () => {
+      const rowsOf = grp => (rec.xi || []).filter(e => (POS_GROUP[e.pos] || 'MID') === grp);
+      const line = grp => `<div class="awXiLine">${rowsOf(grp).map(e => `<div class="awXiP">${awFaceHTML(e, 40)}<b>${esc(e.name.split(' ').slice(-1)[0])}</b><small>${esc(e.pos)} · ${esc(String(e.club).slice(0, 13))}</small></div>`).join('')}</div>`;
+      body.innerHTML = `<div class="awKick">${year}</div><div class="awTitle" style="font-size:clamp(22px,6vw,36px)">Team of the Year</div><div class="awXi">${line('ATT')}${line('MID')}${line('DEF')}${line('GK')}</div><div class="awBtns"><button class="awBtn" id="awDone3">Continue</button></div>`;
+      flash(); body.querySelector('#awDone3').onclick = close;
+    };
+    const xb = body.querySelector('#awXiBtn'); if (xb) xb.onclick = toXi;
     const mb = body.querySelector('#awMgrBtn'); if (mb) mb.onclick = toMgr;
     body.querySelector('#awDone').onclick = close;
     root.querySelector('.awSkip').style.display = 'none';
@@ -4929,6 +4937,7 @@ bthDates = function (g) {
   document.head.appendChild(css);
 
   function card3D(o) {
+    if (document.querySelector('.awScrim,.awStage,.cnt')) { setTimeout(() => card3D(o), 450); return; }   /* one pop-up at a time */
     awInjectStyle();
     const t = o.team, m = G.manager, cols = ['#f2b928', '#3ddc84', '#ffffff', '#ff6b6b', '#5ab0ff'];
     const conf = Array.from({ length: 26 }, (_, i) => `<i class="awConf" style="left:${(i * 4.1 + 2) % 100}%;background:${cols[i % cols.length]};animation-delay:${(i % 7) * 0.3}s;animation-duration:${2.2 + (i % 5) * 0.3}s"></i>`).join('');
@@ -5128,7 +5137,7 @@ bthDates = function (g) {
       const w = c.winner, mine = !!(w.sa && w.id === me);
       let res = ''; if (played && !mine) { const r = contReached(G, k); res = `Your run ended in the ${CAF_ROUNDS[Math.min(r, 3)]}`; }
       const af = !w.sa ? afrClub(G, w.id) : null;
-      out.push({ key: k, name: CONT[k].name, winner: { sa: !!w.sa, id: w.id, n: w.sa ? G.teams[w.id].n : (af && af.n) || '?', nat: w.sa ? contNat(w) : (af && (af.cc || af.nat)) || 'ZA' }, mine, played, res });
+      out.push({ key: k, name: CONT[k].name, winner: { sa: !!w.sa, id: w.id, n: w.sa ? G.teams[w.id].n : (af && af.n) || '?', nat: w.sa ? contNat(w) : (af && (af.cc || af.nat || (afrLeagueOf(G, w.id) || {}).nat)) || 'ZA' }, mine, played, res });
     });
     out.forEach(c => { c.winner.n = c.winner.n || (G.teams[c.winner.id] ? G.teams[c.winner.id].n : '?'); if (c.played && c.key !== 'league') c.pott = c.winner.sa ? pickPott(G, c.winner.id) : fakePott(G, c.winner.nat, c.winner.n); });
     return out;
@@ -5819,4 +5828,96 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
     if (!/^(Enter|Escape| )$/.test(e.key)) return; if (/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
     const ov = topOv(); if (!ov) return; const b = primary(ov); if (b) { e.preventDefault(); b.click(); }
   });
+})();
+
+/* ============================================================
+   ROUND 9: tidy pop-up layout and order, proper Golden Boot and manager trophy, smaller ceremony with Team of the Year
+   ============================================================ */
+(function () {
+  const st = document.createElement('style'); st.id = 'mmR9css';
+  st.textContent = `
+.aw3c .z1,.aw3c .z2,.aw3c .z3{transform:none!important}
+.aw3c{animation:aw3in .95s cubic-bezier(.2,.9,.3,1.1) both,aw3idle9 8s ease-in-out .95s infinite!important}
+@keyframes aw3idle9{0%,100%{transform:rotateY(-4deg) rotateX(1.5deg)}50%{transform:rotateY(4deg) rotateX(-1.5deg)}}
+.aw3c.tilt{animation:none!important}
+.aw3 .who{position:relative;z-index:1;flex-wrap:wrap;margin:8px 0 6px!important}
+.aw3 .crestBox{display:inline-flex;align-items:center;justify-content:center}
+.aw3 .crestBox>*{max-width:96px;max-height:96px;object-fit:contain}
+.awSpinTop{position:relative;z-index:0;margin:0 0 6px!important}
+.aw3 .mname{margin-top:6px!important;display:flex!important;justify-content:center;align-items:center;gap:6px;width:100%;text-align:center}
+.awXi{width:100%;display:flex;flex-direction:column;gap:8px}
+.awXiLine{display:flex;justify-content:center;gap:7px}
+.awXiP{flex:0 1 92px;min-width:0;text-align:center;background:linear-gradient(160deg,#243864,#111a36);border:1px solid #f2b928;border-radius:10px;padding:6px 3px;display:flex;flex-direction:column;align-items:center;gap:2px;opacity:0;animation:awPop .6s forwards}
+.awXiP b{font-size:12px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.awXiP small{font-size:9px;color:#b9c4de;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.awXiP .face{border-radius:50%;object-fit:cover}
+@media (max-height:660px){
+ .awStage .awBody{padding:32px 12px 16px;gap:7px;zoom:.82}
+ .awCard{min-height:196px!important}.awCard.p1{min-height:216px!important}
+ .awCard .awF,.awCard .awB{padding:8px 6px;gap:3px}
+ .awCard .awrk{font-size:22px}.awCard .awnm{font-size:13px}.awCard .awcl{font-size:10px}
+ .awCard .face{width:46px!important;height:46px!important}
+ .awYear{font-size:clamp(44px,15vh,90px)}
+ .awTitle{font-size:clamp(22px,6vh,38px)}
+ .awXiP{flex-basis:82px}.awXiP .face{width:32px!important;height:32px!important}
+}
+@media (max-height:440px){.awStage .awBody{zoom:.68}}`;
+  document.head.appendChild(st);
+
+  /* a real football boot, in gold */
+  TROPHY_SVG.boot =
+    '<path d="M17 30C17 26 20 24 24 24H46C49 24 51 26 51 29L52 42C52 48 56 52 62 54L82 60C92 63 97 69 97 77V84H14V80Z" fill="url(#tg@)"/>' +
+    '<path d="M20 25h28l2 4H19z" fill="#000" opacity=".4"/>' +
+    '<path d="M50 36l9-4M51 43l11-4M55 50l11-3M62 56l9-2" stroke="#000" opacity=".32" stroke-width="2.6" stroke-linecap="round"/>' +
+    '<path d="M18 68C38 60 62 64 94 79" stroke="#000" opacity=".2" stroke-width="3.2" fill="none"/>' +
+    '<path d="M18 40c8 4 10 20 8 38" stroke="#000" opacity=".16" stroke-width="2.4" fill="none"/>' +
+    '<rect x="11" y="83" width="89" height="9" rx="3.5" fill="url(#tg@)"/><rect x="11" y="83" width="89" height="9" rx="3.5" fill="#000" opacity=".28"/>' +
+    [20, 34, 48, 62, 76, 90].map(x => `<path d="M${x} 92h7l-1.5 9h-4z" fill="url(#tg@)"/>`).join('') +
+    '<rect x="14" y="101" width="82" height="7" rx="2" fill="url(#tg@)"/>' +
+    '<path d="M25 33c0 13 2 26 6 38" stroke="#fff" opacity=".38" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+    '<path d="M64 60l24 8" stroke="#fff" opacity=".3" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+
+  /* manager trophy: a tactics board on a stand */
+  TROPHY_SVG.mgr =
+    '<rect x="26" y="100" width="48" height="8" rx="2" fill="url(#tg@)"/><rect x="45" y="78" width="10" height="23" fill="url(#tg@)"/>' +
+    '<rect x="12" y="10" width="76" height="68" rx="7" fill="url(#tg@)"/><rect x="39" y="4" width="22" height="9" rx="3" fill="url(#tg@)"/>' +
+    '<rect x="19" y="18" width="62" height="54" rx="3" fill="#000" opacity=".34"/>' +
+    '<g fill="none" stroke="#fff" opacity=".6" stroke-width="1.6"><path d="M23 22h54v46H23z"/><path d="M50 22v46"/><circle cx="50" cy="45" r="9"/><path d="M23 35h10v20H23zM77 35H67v20h10z"/></g>' +
+    '<g stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M33 29l7 7M40 29l-7 7M33 55l7 7M40 55l-7 7"/><circle cx="62" cy="32" r="3.6"/><circle cx="64" cy="58" r="3.6"/></g>' +
+    '<path d="M42 33C50 42 56 42 60 36" stroke="#ffe08a" stroke-width="2" stroke-dasharray="3 3" fill="none"/><path d="M57 34l4 3 1-5" stroke="#ffe08a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+    '<path d="M16 16c-1 18 0 38 4 54" stroke="#fff" opacity=".32" stroke-width="3" fill="none" stroke-linecap="round"/>';
+
+  /* the rating cards wait for any other pop-up to finish */
+  if (typeof showRatingCards === 'function') {
+    const _s9 = showRatingCards; let waiting = false;
+    showRatingCards = function () {
+      if (document.querySelector('.awScrim,.awStage,.cnt')) { if (!waiting) { waiting = true; const a = arguments, me = this; const tryIt = () => { if (document.querySelector('.awScrim,.awStage,.cnt')) return setTimeout(tryIt, 600); waiting = false; _s9.apply(me, a); }; setTimeout(tryIt, 600); } return; }
+      return _s9.apply(this, arguments);
+    };
+  }
+})();
+
+/* ============================================================
+   ROUND 9 (speed): saving a career compresses the whole world (hundreds of ms on a phone), and the game saved after
+   almost every action. Saves are now gathered: at most one every few seconds, plus a guaranteed save whenever the
+   app is hidden, closed or another save slot is opened.
+   ============================================================ */
+(function () {
+  if (typeof save !== 'function' || window.__mmSaveGate) return; window.__mmSaveGate = 1;
+  const real = save; let timer = null, dirty = false;
+  function flush() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    if (!dirty) return true; dirty = false;
+    try { return real.call(null); } catch (e) { console.error('save flush', e); return false; }
+  }
+  save = function (n) {
+    if (n != null && n !== slot) return real.apply(this, arguments);   /* saving into another slot: do it now */
+    dirty = true;
+    if (!timer) timer = setTimeout(() => { timer = null; if (window.requestIdleCallback) requestIdleCallback(flush, { timeout: 2500 }); else flush(); }, 2500);
+    return true;
+  };
+  save.now = flush; window.mmFlushSave = flush;
+  ['load', 'slotInfoOld', 'deleteSlot', 'newGame'].forEach(nm => { try { const f = eval(nm); if (typeof f === 'function') eval(nm + ' = function () { flush(); return f.apply(this, arguments); }'); } catch (e) { } });
+  window.addEventListener('pagehide', flush); window.addEventListener('beforeunload', flush);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 })();
