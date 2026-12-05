@@ -200,20 +200,23 @@
     const G_ = g(); if (!G_ || !G_.obj || !G_.obj.items || G_.jobless) return null;
     const t = me(), items = [];
     G_.obj.items.forEach(it => {
-      try { const e = evalObjective(G_, it, false); const ok = it.kind === 'cup' ? e.state === 'met' : (e.state === 'met' || e.state === 'ontrack'); items.push({ label: it.label, text: String(e.text || '').replace(/^(\d+\w{2}) now/, 'finished $1'), ok }); } catch (x) { }
+      try { const e = evalObjective(G_, it, false); const ok = it.kind === 'cup' ? e.state === 'met' : (e.state === 'met' || e.state === 'ontrack'); items.push({ kind: it.kind, target: it.target, label: it.label, text: String(e.text || '').replace(/^(\d+\w{2}) now/, 'finished $1'), ok }); } catch (x) { }
     });
     return { season: G_.season, tier: t.tier, tierName: TIER_NAMES[t.tier], pos: posOfTeam(G_, t.id), board: G_.board, items };
   }
   function seasonEnd(sum, next) {
     const r = recap; recap = null;
     if (!r || !r.items.length) { next(); return; }
-    const G_ = g(), t = me(), ok = r.items.filter(x => x.ok).length, n = r.items.length;
+    const G_ = g(), t = me(), n = r.items.length;
+    /* promotion won through the play-offs after missing the automatic spots: part success, part miss */
+    r.items.forEach(x => { if (!x.ok && x.kind === 'league' && t.tier < r.tier && x.target <= 2) { x.partial = true; x.text = (x.text ? x.text + ' · ' : '') + 'promoted through the play-offs'; } });
+    const ok = r.items.filter(x => x.ok).length + 0.5 * r.items.filter(x => x.partial).length, okTxt = (ok % 1 ? Math.floor(ok) + '½' : String(ok));
     const verdict = ok === n ? say('ve_all', ['<p>A clean sweep. <b>Every objective met.</b> The board are practically dancing.</p>', '<p>Full marks! You hit <b>every single target</b>. I\'m not crying, you\'re crying.</p>'])
-      : ok >= Math.ceil(n / 2) ? say('ve_most', ['<p>Good, not perfect. You met <b>' + ok + ' of ' + n + '</b>. The board will notice both halves of that.</p>', '<p><b>' + ok + ' out of ' + n + '</b>. Solid, with room to grow.</p>'])
-      : ok > 0 ? say('ve_some', ['<p>Only <b>' + ok + ' of ' + n + '</b> this time. Not our finest hour, boss.</p>', '<p>Eish. <b>' + ok + ' of ' + n + '</b> targets. Let\'s do better next season.</p>'])
+      : ok >= Math.ceil(n / 2) ? say('ve_most', ['<p>Good, not perfect. You met <b>' + okTxt + ' of ' + n + '</b>. The board will notice both halves of that.</p>', '<p><b>' + okTxt + ' out of ' + n + '</b>. Solid, with room to grow.</p>'])
+      : ok > 0 ? say('ve_some', ['<p>Only <b>' + okTxt + ' of ' + n + '</b> this time. Not our finest hour, boss.</p>', '<p>Eish. <b>' + okTxt + ' of ' + n + '</b> targets. Let\'s do better next season.</p>'])
       : say('ve_none', ['<p>I\'ll be honest with you, boss: <b>none of the targets</b> were met. The board won\'t be smiling.</p>', '<p>Yoh. Zero out of ' + n + '. We need a plan. I\'ll help.</p>']);
     const move = t.tier < r.tier ? '<p>On the bright side: <b>promotion!</b> You\'re up in the ' + esc2(TIER_NAMES[t.tier]) + '.</p>' : t.tier > r.tier ? '<p>And we\'ve been <b>relegated</b> to the ' + esc2(TIER_NAMES[t.tier]) + '. One step back, then.</p>' : '';
-    const lines = r.items.map(x => '<li>' + (x.ok ? '✅' : '❌') + ' <b>' + esc2(x.label) + '</b>' + (x.text ? ' <small style="color:#9aa3ad">(' + esc2(x.text) + ')</small>' : '') + '</li>').join('');
+    const lines = r.items.map(x => '<li>' + (x.ok ? '✅' : x.partial ? '🟡' : '❌') + ' <b>' + esc2(x.label) + '</b>' + (x.text ? ' <small style="color:#9aa3ad">(' + esc2(x.text) + ')</small>' : '') + '</li>').join('');
     const bc = (r.board != null && G_ && G_.board != null) ? '<p>Board confidence: <b>' + Math.round(G_.board) + '</b>' + (G_.board > r.board + 1 ? ' (up)' : G_.board < r.board - 1 ? ' (down)' : ' (steady)') + '.</p>' : '';
     show({ mode: 'modal', outfit: outfitFor('seasonEnd'), dismiss: false,
       html: '<p>' + say('se_in', ['Before we move on, here\'s what the board <b>expected</b> of you in ' + seasonLabel(r.season) + ', and how you did:', 'Season done. A quick reminder of the <b>targets</b> from ' + seasonLabel(r.season) + ':', 'Boss, let\'s check the board\'s <b>expectations</b> for ' + seasonLabel(r.season) + ' against what you delivered:']) + '</p><ul>' + lines + '</ul>' + verdict + move + bc,
