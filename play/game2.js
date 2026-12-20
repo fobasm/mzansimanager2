@@ -5711,9 +5711,9 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
 .awT small{display:block;margin-top:3px;color:#9aa3ad;font-size:11px;line-height:1.25}
 .awT .awX{position:absolute;top:6px;right:8px;font:800 11px var(--head);color:#f2b928}
 /* ROUND 12: trophy, crest and face sit side by side in one row */
-.aw3 .who.side12{flex-wrap:nowrap!important;gap:16px!important;align-items:center;justify-content:center}
+.aw3 .who.side12{margin-bottom:18px!important;padding-top:10px;flex-wrap:nowrap!important;gap:16px!important;align-items:center;justify-content:center}
 .aw3 .who.side12>*{flex:0 1 auto;min-width:0}
-.aw3 .who.side12 .crestBox>*{width:64px!important;height:64px!important;max-width:64px!important;max-height:64px!important}
+.aw3 .who.side12 .crestBox{display:block!important;position:relative;flex:0 0 78px;width:78px;height:78px;padding:0!important}.aw3 .who.side12 .crestBox>*{position:absolute!important;left:50%;top:50%;width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;transform:translate(-50%,-50%) scale(.55);transform-origin:center}
 .aw3 .who.side12 .face{width:84px!important;height:84px!important}
 .aw3 .who.side12>svg:not(.awSv):not(.tsvg){width:76px!important;height:76px!important}
 .aw3 .who.side12>.awSpinSide{display:grid;place-items:center;flex:0 0 66px;width:66px;height:74px}
