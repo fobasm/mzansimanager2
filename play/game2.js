@@ -5996,7 +5996,7 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
   if (typeof save !== 'function' || window.__mmSaveGate) return; window.__mmSaveGate = 1;
   const real = save; let timer = null, dirty = false, firstDirty = 0;
   /* compression runs in a background worker so a save never freezes the screen (it used to block for 0.5-3s on phones) */
-  let wk = null, wkBad = false, job = 0, pending = 0;
+  let wk = null, wkBad = false, job = 0, pending = 0; const jobSlot = {};
   function getWk() {
     if (wk || wkBad) return wk;
     try {
@@ -6006,7 +6006,7 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
         const d = e.data; if (d.id !== job) return; pending = 0;
         if (d.err) { try { real.call(null); } catch (x) { } return; }
         try {
-          localStorage.setItem(slotKey(d.slot), d.out); localStorage.setItem(LAST_SLOT_KEY, String(d.slot)); saveMeta(d.slot); storageGuard(); try { saveFlash(); } catch (x) { }
+          const sl = jobSlot[d.id] || slot; delete jobSlot[d.id]; localStorage.setItem(slotKey(sl), d.out); localStorage.setItem(LAST_SLOT_KEY, String(sl)); saveMeta(sl); storageGuard(); try { saveFlash(); } catch (x) { }
         } catch (x) { try { real.call(null); } catch (y) { } }
       };
       wk.onerror = function () { wkBad = true; wk = null; if (pending) { pending = 0; try { real.call(null); } catch (x) { } } };
@@ -6022,7 +6022,7 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
       const w = sync === true ? null : getWk();
       if (w) {
         const json = JSON.stringify({ G, seed: SEED, pid: PID, saved: Date.now() });
-        job++; pending = 1; w.postMessage({ id: job, json, slot }); return true;
+        job++; pending = 1; jobSlot[job] = slot; w.postMessage({ id: job, json }); return true;
       }
       job++; pending = 0;
       return real.call(null);
@@ -6034,12 +6034,12 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
     const now = Date.now(); if (!firstDirty) firstDirty = now;
     /* idle-based: wait until ~4s with no new save request; never let more than 2 minutes of play go unsaved */
     if (timer) clearTimeout(timer);
-    const wait = Math.max(300, Math.min(4000, 120000 - (now - firstDirty)));
+    const wait = Math.max(300, Math.min(1500, 30000 - (now - firstDirty)));
     timer = setTimeout(() => { timer = null; if (window.requestIdleCallback) requestIdleCallback(() => flush(), { timeout: 1500 }); else flush(); }, wait);
     return true;
   };
   save.now = function () { return flush(true); }; window.mmFlushSave = function () { return flush(true); };
-  ['load', 'slotInfoOld', 'deleteSlot', 'newGame'].forEach(nm => { try { const f = eval(nm); if (typeof f === 'function') eval(nm + ' = function () { flush(true); return f.apply(this, arguments); }'); } catch (e) { } });
+  ['load', 'slotInfoOld', 'deleteSlot', 'newGame'].forEach(nm => { try { const f = eval(nm); if (typeof f === 'function') eval(nm + ' = function () { flush(true); const r = f.apply(this, arguments); if (' + (nm === 'newGame') + ') setTimeout(() => { try { if (G) { dirty = true; flush(); } } catch (e) { } }, 700); return r; }'); } catch (e) { } });
   window.addEventListener('pagehide', () => flush(true)); window.addEventListener('beforeunload', () => flush(true));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(true); });
 })();
@@ -6097,4 +6097,19 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
     const b = e.target && e.target.closest && e.target.closest('#cmSwitch,#switchSlot'); if (!b) return;
     e.stopImmediatePropagation(); e.preventDefault(); openSlotSwitcher();
   }, true);
+})();
+
+
+/* ROUND 17: recover a career that an earlier build wrote into a slot called "undefined" */
+(function () {
+  try {
+    const bad = slotKey('undefined'); const raw = localStorage.getItem(bad); if (!raw) return;
+    let target = 0; for (let i = 1; i <= SLOT_COUNT; i++) { if (!localStorage.getItem(slotKey(i))) { target = i; break; } }
+    if (!target) return;
+    localStorage.setItem(slotKey(target), raw);
+    try { const m = localStorage.getItem(slotKey('undefined').replace('slot_', 'slot_meta_')); if (m) localStorage.setItem(slotKey(target).replace('slot_', 'slot_meta_'), m); } catch (e) { }
+    localStorage.removeItem(bad); try { localStorage.removeItem(bad.replace('slot_', 'slot_meta_')); } catch (e) { }
+    try { localStorage.setItem(LAST_SLOT_KEY, String(target)); } catch (e) { }
+        setTimeout(() => { try { toast('Recovered a career from an interrupted save into Slot ' + target + '. Refresh the page to continue it.'); } catch (e) { } }, 1500);
+  } catch (e) { }
 })();
