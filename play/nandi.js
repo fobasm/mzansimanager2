@@ -119,6 +119,8 @@
 
   /* part 1: team selection */
   let introRunning = false;
+  const onPhone = () => { try { return Math.min(window.innerWidth, window.innerHeight) < 700 || (window.matchMedia && matchMedia('(pointer:coarse)').matches && Math.min(innerWidth, innerHeight) < 900); } catch (e) { return false; } };
+  const rotateStep = () => ({ text: say('rot', ['<p>Quick one if you\'re on a <b>phone</b>: <b>turn it sideways</b> (landscape). Tables, squad lists, the match screen and the transfer pages get far more room and you see more without scrolling.</p>', '<p>Playing on a phone? <b>Rotate it to landscape</b>. Everything is roomier: league tables, squads, tactics and live matches. Portrait works, but sideways is much nicer.</p>']), target: null });
   function guide1() {
     if (cur || ls.get(K.intro) === '1') { introRunning = false; return; }
     const intro = [
@@ -129,11 +131,13 @@
     const steps = [
       { text: say('intro', intro, { hi: hello() }), target: null },
       { text: say('p1a', ['<p>First, <b>who are you</b>? Your name, where you\'re from, your birthday and a face. It all goes on your manager profile and the honours board.</p>', '<p>Let\'s start with <b>you</b>. A name, a nationality, a birthday and a face. Don\'t overthink the photo, nobody gets sacked for it.</p>']), target: startStep(/who are you/i) },
-      { text: say('p1b', ['<p>Now the big decision: <b>choose your club</b>. 100 clubs across five divisions. Top clubs have the money and the pressure. Smaller clubs mean a long climb and a bigger story.</p>', '<p>This is where it gets real. <b>Pick a club.</b> Use the division filters to browse. Big clubs come with big expectations. The 5th Division is hard work, but nothing beats a promotion from there.</p>']), target: startStep(/choose your club/i) },
+      { text: say('p1b', ['<p>Now the big decision: <b>choose your club</b>. Pick from clubs in South Africa, England, Spain, Italy, France, Germany, Egypt, Morocco and Algeria. Top clubs have the money and the pressure. Smaller clubs mean a long climb and a bigger story.</p>', '<p>This is where it gets real. <b>Pick a club.</b> Use the division filters to browse. Big clubs come with big expectations. The 5th Division is hard work, but nothing beats a promotion from there.</p>']), target: startStep(/choose your club/i) },
+      { text: say('p1ed', ['<p>Don\'t like a club\'s <b>name or crest</b>? Select any club and press <b>Edit club</b>: change its name and upload your own crest. It\'s remembered for new careers.</p>', '<p>You can <b>edit clubs</b> too: pick a club, then press <b>Edit club</b> to rename it or give it a new crest. Make the league yours.</p>']), target: () => document.querySelector('#editClubBtn') },
       { text: say('p1c', ['<p>Feeling brave? You can <b>found your own club</b> and build it from nothing: name, colours, the lot.</p>', '<p>Don\'t see a club you love? <b>Create your own</b> and start from the bottom. I\'ll be taking notes.</p>']), target: startStep(/create your own/i) },
       { text: say('p1d', ['<p>Played before? Your <b>saved careers</b> are here. Load one and I\'ll leave you in peace.</p>', '<p>Got a career on the go? It\'s under <b>saved careers</b>. Pick it up where you left off.</p>']), target: startStep(/saved careers|your careers|continue/i) },
       { text: say('p1e', ['<p>When you\'re ready, hit <b>Start career</b>. I\'ll meet you inside and show you your new office.</p>', '<p>All set? Press <b>Start career</b>. I\'ll be waiting in your office.</p>']), target: () => document.querySelector('#start .startbar') }
     ];
+    if (onPhone() && window.innerHeight > window.innerWidth) steps.splice(1, 0, rotateStep());
     walk(steps, { outfit: 1, lastLabel: 'Got it', done: skipped => { introRunning = false; ls.set(K.intro, '1'); if (skipped) { ls.set(K.p2, '1'); farewell(); } } });
   }
   function farewell() {
@@ -161,6 +165,8 @@
       { text: '<p>And the <b>calendar</b>. Every matchday, cup tie and window at a glance. Press Continue and watch the days tick by.</p>', target: navBtn('calendar'), before: tabTo('calendar') },
       { text: say('g2z', ['<p>That\'s the tour! I\'m always in the <b>Nandi</b> tab in the menu: replay this guide any time, or ask me anything.</p>', '<p>Done! Need a refresher? the <b>Nandi</b> tab in the menu. Questions? Same place. Go win something.</p>']), target: null, before: tabTo('match') }
     ];
+    { const ci = steps.findIndex(x => /Club &amp; finances/.test(x.text)); if (ci >= 0) steps.splice(ci + 1, 0, { text: say('g2e', ['<p>Want it your way? Open <b>Club</b> and choose <b>Edit club</b> to change your club\'s <b>name and crest</b>. On team selection, pick any club and press <b>Edit club</b> to do the same.</p>', '<p>Tip: your club\'s <b>name and crest are editable</b>. Club tab, then <b>Edit club</b>. Make it properly yours.</p>']), target: null, before: tabTo('club') }); }
+    if (onPhone() && window.innerHeight > window.innerWidth) steps.splice(1, 0, rotateStep());
     walk(steps, { outfit: 1, lastLabel: 'Finish', extra: { label: 'Open my tab', ghost: true, fn: () => { try { goTo('nandi'); } catch (e) { } ls.set(K.p2, '1'); } }, done: skipped => { ls.set(K.p2, '1'); ls.set(K.intro, '1'); if (skipped) farewell(); } });
   }
 
@@ -233,6 +239,8 @@
     'Check <b>ticket pricing</b> under Stadium &amp; tickets. A winning team can charge more.',
     'The <b>transfer window</b> pill at the top shows how many days are left. Don\'t leave it to the last day.',
     'Unhappy player? Open his profile and <b>have a word</b>. A kept promise earns trust, a broken one is remembered.',
+    'On a phone? <b>Turn it sideways</b> (landscape). Tables, squads and the match screen get much more room.',
+    'You can <b>edit your club\'s name and crest</b> any time: open <b>Club</b> and choose <b>Edit club</b>.',
     'Search anything with the magnifying glass at the top: players, clubs and even menu pages.'
   ];
   function seasonStart(sum, next) {
@@ -291,6 +299,7 @@
     ['About me', 'Can you pick my team for me?', () => say('qa_pick', ['<p>Nice try. I\'ll tell you who\'s tired, but the team sheet is <b>your</b> call.</p>', '<p>I\'ll hold the clipboard. You pick the eleven.</p>'])],
     ['New in the game', 'Can I use my own manager picture?', () => '<p>Yes. On the start screen, pick <b>Upload a picture</b> where you choose your face. You can change it later on your <b>Manager</b> profile. The picture is saved with your career.</p>'],
     ['New in the game', 'Can I rename my club or change its crest?', () => '<p>Yes. On <b>team selection</b> you can edit a club\'s name and crest, and that is remembered in this browser for new careers. Inside a career, open <b>Club</b> and choose <b>Edit club</b>: that only changes the career you are in.</p>'],
+    ['New in the game', 'Should I rotate my phone?', () => '<p>If you\'re on a phone, yes: <b>landscape</b> gives tables, squad lists, tactics and live matches much more room. The game works in portrait too, but sideways is the better way to play.</p>'],
     ['New in the game', 'What is the Global Super Cup?', () => '<p>At the end of July the <b>African</b> and <b>European</b> champions meet for the <b>Global Super Cup</b>, just before the new season. Winners get it in the trophy room.</p>'],
     ['New in the game', 'Who wins Best Player in the World?', () => '<p>It is announced every year in December. The contenders are the player of the season from each top division and the continental player of the tournament. Manager of the Year is announced with it.</p>'],
     ['New in the game', 'When does the new season start?', () => '<p>On <b>1 July</b>. The calendar keeps running through June, and the <b>transfer window</b> opens on 1 July too.</p>'],

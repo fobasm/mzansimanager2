@@ -6006,7 +6006,9 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
         const d = e.data; if (d.id !== job) return; pending = 0;
         if (d.err) { try { real.call(null); } catch (x) { } return; }
         try {
-          const sl = jobSlot[d.id] || slot; delete jobSlot[d.id]; localStorage.setItem(slotKey(sl), d.out); localStorage.setItem(LAST_SLOT_KEY, String(sl)); saveMeta(sl); storageGuard(); try { saveFlash(); } catch (x) { }
+          let sl = jobSlot[d.id]; delete jobSlot[d.id]; if (!(sl >= 1 && sl <= SLOT_COUNT)) sl = slot; if (!(sl >= 1 && sl <= SLOT_COUNT)) { real.call(null); return; } localStorage.setItem(slotKey(sl), d.out); localStorage.setItem(LAST_SLOT_KEY, String(sl)); saveMeta(sl); storageGuard(); try { saveFlash(); } catch (x) { }
+          /* read-back check: if what is stored is not what we wrote, save again the safe way */
+          const back = localStorage.getItem(slotKey(sl)); if (!back || back.length !== d.out.length) { console.error('save verify failed'); real.call(null); }
         } catch (x) { try { real.call(null); } catch (y) { } }
       };
       wk.onerror = function () { wkBad = true; wk = null; if (pending) { pending = 0; try { real.call(null); } catch (x) { } } };
@@ -6112,4 +6114,32 @@ h2{font:800 15px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;
     try { localStorage.setItem(LAST_SLOT_KEY, String(target)); } catch (e) { }
         setTimeout(() => { try { toast('Recovered a career from an interrupted save into Slot ' + target + '. Refresh the page to continue it.'); } catch (e) { } }, 1500);
   } catch (e) { }
+})();
+
+/* ROUND 19: Home / Team selection buttons that always work.
+   Before: the confirm button was wired after the popup opened (could be missed), and the page unload had to run a slow save,
+   which could stall or abort the navigation on phones. Now: save first (visible "Saving..."), then go. */
+(function () {
+  window.__mmLeave = function (dest) {
+    if (window.__mmLeaving) return; window.__mmLeaving = true;
+    const btn = document.getElementById('leaveYes'); if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+    setTimeout(() => {
+      try { leavingApp = true; if (window.mmFlushSave) window.mmFlushSave(); else save(); } catch (e) { }
+      try { localStorage.removeItem(LAST_SLOT_KEY); } catch (e) { }
+      const url = location.pathname + (dest === 'start' ? '?start=1' : '');
+      location.href = url;
+      setTimeout(() => { try { location.replace(url + (dest === 'start' ? '&' : '?') + 'r=' + Date.now()); } catch (e) { } }, 2500);
+    }, 60);
+  };
+  leaveTo = function (dest) {
+    if (liveState) { toast('The match is still running.'); return; }
+    window.__mmLeaving = false;
+    const isStart = dest === 'start';
+    openModal(isStart ? 'Go to Team selection?' : 'Go to Home?',
+      '<p style="margin:0 0 12px;color:var(--dim)">Your career is saved in this slot. ' + (isStart ? 'This takes you straight to the team selection page.' : 'This takes you back to the landing page.') + '</p>' +
+      '<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost sm" type="button" onclick="closeModal()">Stay in this career</button>' +
+      '<button class="btn sm" type="button" id="leaveYes" onclick="__mmLeave(\'' + dest + '\')">' + (isStart ? 'Team selection' : 'Home') + '</button></div>');
+    const sc = document.getElementById('scrim'); if (sc) sc.style.zIndex = '99999';
+    try { if (window.mmFlushSave) window.mmFlushSave(); } catch (e) { }
+  };
 })();
