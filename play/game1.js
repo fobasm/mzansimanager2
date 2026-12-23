@@ -12,10 +12,12 @@ const TIER_SIZE = 20;
 function tsz(tier) { try { const tb = G && G.tables && G.tables[tier]; return tb && tb.length ? tb.length : TIER_SIZE; } catch (e) { return TIER_SIZE; } }
 /* ---- country packs: South Africa (5 divisions) and England (2 divisions). setCountry() swaps the active pack. ---- */
 const TIER_NAMES_SA = TIER_NAMES.slice(), TIER_SHORT_SA = TIER_SHORT.slice();
-const TIER_NAMES_EN = ['English Super League', 'Second League of England'], TIER_SHORT_EN = ['Super League', 'Second League'];
+const TIER_NAMES_EN = ['The English League', 'The English Second League'], TIER_SHORT_EN = ['English League', 'English 2nd League'];
 let CUR_CC = 'ZA', HOME_NAT = 'ZA', HOME_REGION = 'AFR';
-const TIER_NAMES_ES = ['Spanish Premier League', 'Spanish Championship'], TIER_SHORT_ES = ['Spanish Premier', 'Spanish Championship'];
-const TIER_NAMES_X = { EG: ['League of Egypt'], MA: ['Morocco Elite'], DZ: ['Algerian Top Division'], IT: ['Italian Premier League'], FR: ['French Premier League'], DE: ['German Premier League'] }, TIER_SHORT_X = { EG: ['Egypt League'], MA: ['Morocco Elite'], DZ: ['Algeria Top'], IT: ['Italian PL'], FR: ['French PL'], DE: ['German PL'] };
+const TIER_NAMES_ES = ['The Spanish League', 'The Spanish Second League'], TIER_SHORT_ES = ['Spanish League', 'Spanish 2nd League'];
+const TIER_NAMES_X = { EG: ['The Egyptian League'], MA: ['The Moroccan League'], DZ: ['The Algerian League'], IT: ['The Italian League'], FR: ['The French League'], DE: ['The German League'] }, TIER_SHORT_X = { EG: ['Egyptian League'], MA: ['Moroccan League'], DZ: ['Algerian League'], IT: ['Italian League'], FR: ['French League'], DE: ['German League'] };
+/* old names, so saves made before the rename read the new way */
+const LEAGUE_RENAMES = { 'English Super League': 'The English League', 'Second League of England': 'The English Second League', 'Spanish Premier League': 'The Spanish League', 'Spanish Championship': 'The Spanish Second League', 'League of Egypt': 'The Egyptian League', 'Morocco Elite': 'The Moroccan League', 'Algerian Top Division': 'The Algerian League', 'Italian Premier League': 'The Italian League', 'French Premier League': 'The French League', 'German Premier League': 'The German League' };
 function tierNamesFor(cc) { return TIER_NAMES_X[cc] || (cc === 'GB' ? TIER_NAMES_EN : cc === 'ES' ? TIER_NAMES_ES : TIER_NAMES_SA); }
 function tierShortFor(cc) { return TIER_SHORT_X[cc] || (cc === 'GB' ? TIER_SHORT_EN : cc === 'ES' ? TIER_SHORT_ES : TIER_SHORT_SA); }
 function tierShortOf(t) { return t && t.ov ? tierShortFor(t.cc)[t.tier] : TIER_SHORT[t && t.tier]; }
@@ -840,7 +842,38 @@ function leagueRank(t) {
 }
 function clubLevel(t) { return 48 + (t.gs != null ? t.gs : t.rep) * 2.95; }
 /* foreign nationals in a squad: players who came through that club's own academy do not count */
-function foreignCount(t) { return t.squad.filter(p => p.nat !== HOME_NAT && p.product !== t.id).length; }
+/* citizenship: five seasons in a country (across any clubs there) make a player a citizen, so he no longer counts as a foreigner */
+function citizenOf(p, cc) { return !!p && (p.nat === cc || !!(p.cit && p.cit[cc])); }
+function isForeignP(p) { return !citizenOf(p, HOME_NAT); }
+function foreignCount(t) { return t.squad.filter(p => isForeignP(p) && p.product !== t.id).length; }
+function clubCC(G, id) { if (typeof id === 'string' && id.slice(0, 2) === 'ov') { const t = G.ov && G.ov.teams[+id.slice(2)]; return t ? t.cc : null; } return CUR_CC; }
+function citizenshipTick(G) {
+  const mine = G.teams[G.myTeam];
+  const run = (t, cc) => (t.squad || []).forEach(p => {
+    if (!cc) return;
+    p.yrs = p.yrs || {}; p.yrsL = p.yrsL || {};
+    if (p.yrsL[cc] === G.season) return; p.yrsL[cc] = G.season; p.yrs[cc] = (p.yrs[cc] || 0) + 1;
+    if (p.yrs[cc] >= 5 && p.nat !== cc && !(p.cit && p.cit[cc])) {
+      p.cit = p.cit || {}; p.cit[cc] = G.season;
+      if (mine && t.id === mine.id) {
+        (G.popQueue = G.popQueue || []).push({ type: 'citizen', pid: p.id, cc, season: G.season, club: t.id });
+        news(G, 'squad', `${p.name} has been a ${t.s} player for five seasons in ${(typeof WORLD !== 'undefined' && WORLD[cc] && WORLD[cc].name) || cc} and is now a citizen. He no longer counts as a foreign player.`);
+      }
+    }
+  });
+  G.teams.forEach(t => run(t, CUR_CC));
+  if (G.ov) G.ov.teams.forEach(t => run(t, t.cc));
+}
+function citizenshipMigrate(G) {
+  if (G.citMig) return; G.citMig = 1;
+  const run = t => (t.squad || []).forEach(p => {
+    const seen = {}; (p.career || []).forEach(c => { const cc = clubCC(G, c.club); if (cc) { seen[cc] = seen[cc] || {}; seen[cc][c.season] = 1; } });
+    const y = {}; Object.keys(seen).forEach(cc => { y[cc] = Object.keys(seen[cc]).length; });
+    p.yrs = y; p.yrsL = {};
+    Object.keys(y).forEach(cc => { if (y[cc] >= 5 && p.nat !== cc) { p.cit = p.cit || {}; p.cit[cc] = p.cit[cc] || (G.season - 1); } });
+  });
+  G.teams.forEach(run); if (G.ov) G.ov.teams.forEach(run);
+}
 function rnd() { SEED = (SEED * 1664525 + 1013904223) % 4294967296; return SEED / 4294967296; }
 function rint(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
 function pick(a) { return a[Math.floor(rnd() * a.length)]; }
@@ -2374,7 +2407,7 @@ function aiCatchUp(G) {
     t.budget = Math.round(t.budget * 1.12 * 100) / 100; t._r = null;
   });
 }
-function endSeason(G) {   try { repairCareers(G); } catch (e) { }   try { snapClubRank(G); } catch (e) { console.error('rank snapshot', e); }
+function endSeason(G) {   try { repairCareers(G); } catch (e) { }   try { citizenshipTick(G); } catch (e) { console.error('citizen', e); }   try { snapClubRank(G); } catch (e) { console.error('rank snapshot', e); }
   const N_TIERS = TIER_NAMES.length;
   const repSnap = {}; G.teams.forEach(t => { repSnap[t.id] = t.rep; });
   const sum = { season: G.season, champions: [], promoted: [], relegated: [], cup: G.cup.winner, retired: [], freed: [], breakout: [] };
@@ -2540,7 +2573,7 @@ function fillSquad(G, t) {
   Object.entries(need).forEach(([pos, min]) => {
     let have = t.squad.filter(p => p.pos === pos).length;
     while (have < min) {
-      const wantForeign = t.squad.filter(p => p.nat !== HOME_NAT).length < 6;
+      const wantForeign = t.squad.filter(p => isForeignP(p)).length < 6;
       const youth = t.youthClub ? rnd() < 0.7 : rnd() < 0.42;
       const p = makePlayer({
         nat: natFor(t, wantForeign), pos,
@@ -3207,7 +3240,7 @@ function buyPlayer(G, pid, fee, viaClause, terms) {
   if (!viaClause && !inTransferWindow(G)) return { ok: false, msg: `The transfer window is shut. It reopens in ${roundsToNextWindow(G)} day${roundsToNextWindow(G) === 1 ? '' : 's'}.` };
   if (me.budget < fee) return { ok: false, msg: 'Not enough in the transfer budget.' };
   if (me.wageBill + (terms ? terms.wage : f.p.wage) > me.wageBudget) return { ok: false, msg: `Wage budget won't stretch to ${f.p.name} — ${money(me.wageBill)} of ${money(me.wageBudget)} is already committed. Move funds from the transfer budget in Club & Manager, or free up wages first.` };
-  if (f.p.nat !== HOME_NAT && foreignCount(me) >= MAX_FOREIGN)
+  if (isForeignP(f.p) && foreignCount(me) >= MAX_FOREIGN)
     return { ok: false, msg: `You already have ${MAX_FOREIGN} foreign players. Sell or release one before signing another.` };
   /* no 15-player floor on AI clubs: they restock after a sale (see aiRestock) */
   if (!viaClause) {
@@ -3360,7 +3393,7 @@ function ensurePastClubs(G, p, exceptId) {   p.clubs = p.clubs || [];   if (p.cl
   if (i < 0) return { ok: false, msg: 'He signed elsewhere.' };
   if (!inTransferWindow(G)) return { ok: false, msg: `The transfer window is shut. It reopens in ${roundsToNextWindow(G)} day${roundsToNextWindow(G) === 1 ? '' : 's'}.` };
   const cand = G.freeAgents[i];
-  if (cand.nat !== HOME_NAT && foreignCount(me) >= MAX_FOREIGN)
+  if (isForeignP(cand) && foreignCount(me) >= MAX_FOREIGN)
     return { ok: false, msg: `You already have ${MAX_FOREIGN} foreign players. Sell or release one before signing another.` };
   if (terms && terms.bonus > me.budget) return { ok: false, msg: `You can't afford a ${money(terms.bonus)} signing-on fee.` };   if (me.wageBill + (terms ? terms.wage : cand.wage) > me.wageBudget) return { ok: false, msg: `Wage budget won't stretch to ${cand.name} — ${money(me.wageBill)} of ${money(me.wageBudget)} is already committed.` };
   const p = G.freeAgents.splice(i, 1)[0];
@@ -3441,7 +3474,7 @@ function completeSwapLeg(G, buyerId, swapPid) {
   const sp = buyer && buyer.squad.find(x => x.id === swapPid);
   if (!sp) return null;
   const myClub = G.teams[G.myTeam];
-  if (sp.nat !== HOME_NAT && foreignCount(myClub) >= MAX_FOREIGN) return { blocked: true, name: sp.name };
+  if (isForeignP(sp) && foreignCount(myClub) >= MAX_FOREIGN) return { blocked: true, name: sp.name };
   buyer.squad = buyer.squad.filter(x => x.id !== sp.id);
   myClub.squad.push(sp);
   sp.clubs.push({ id: myClub.id, from: G.season }); sp.signedAt = currentDateISO(); sp.tl = false;
@@ -3547,7 +3580,7 @@ function loanInterestRanking(p, ownerId) {
     if (Math.abs(t.tier - ptier) > 2) continue;
     const d = p.rating - starterRatingAt(t, p.pos);
     if (d < -4) continue;
-    if (p.nat !== HOME_NAT && foreignCount(t) >= MAX_FOREIGN) continue;
+    if (isForeignP(p) && foreignCount(t) >= MAX_FOREIGN) continue;
     let s = d + (t.tier > ptier ? 2 : 0);
     s += (hashS(p.id + '_loan_' + t.id + '_' + G.round) - 0.5) * 6;
     if (!windowOpen) s -= 4;
@@ -5496,6 +5529,13 @@ const WORLD_CCS = ['ZA', 'GB', 'ES', 'IT', 'DE', 'FR', 'EG', 'MA', 'DZ'];
 const AFR_CCS = ['ZA', 'EG', 'MA', 'DZ'];
 /* saves from before Egypt, Morocco and Algeria had real leagues still carry their old placeholder clubs: drop them once no continental tie refers to them */
 /* one-time per save: players still holding an old-style photo get a new-style portrait (about 3 in 4), so older careers catch up with the new faces too */
+function migrateLeagueNames(G) {
+  if (!G || G.lgRen) return; G.lgRen = 1;
+  const pairs = Object.entries(LEAGUE_RENAMES).map(([o, n]) => [o, n, n.replace(/^The /, '')]);
+  const fix = v => { for (let i = 0; i < pairs.length; i++) { const p = pairs[i]; if (v.indexOf(p[0]) < 0) continue; v = v.split('the ' + p[0]).join('the ' + p[2]).split('The ' + p[0]).join(p[1]).split(p[0]).join(p[1]); } return v; };
+  const walk = o => { if (!o || typeof o !== 'object') return; const ks = Array.isArray(o) ? o.keys() : Object.keys(o); for (const k of ks) { const v = o[k]; if (typeof v === 'string') { if (v.length < 4000 && /League|Premier|Championship|Elite|Division/.test(v)) { const w = fix(v); if (w !== v) o[k] = w; } } else if (v && typeof v === 'object') walk(v); } };
+  try { walk(G); } catch (e) { console.error('league names', e); }
+}
 function migratePortraits(G) {
   if (!G || G.pnMig) return; G.pnMig = 1;
   const map = {};
@@ -5673,6 +5713,20 @@ function ovSeasonEnd(G) {
       p.wage = Math.round(wageFor(p.rating, p.age, t.tier) * (p.vm || 1) * 100000) / 100000; p.value = valueOf(p);
     });
     t.squad = t.squad.filter(p => !(rnd() < retireChance(p)));
+    /* youth intake: every club in the world runs the same academy as your own country's clubs */
+    try {
+      const nIn = Math.max(1, Math.round((t.academy || 2) * (t.youthClub ? 1.2 : 0.7)));
+      for (let i = 0; i < nIn; i++) {
+        const p = makePlayer({
+          nat: rnd() < 0.9 ? (t.nat || t.cc) : natFor(t, true), pos: pick(POS_LIST),
+          age: rint(16, 18), strength: (t.gs != null ? t.gs : t.base) - 2 + (t.academy || 2) * 0.35 + (t.youthClub ? 0.6 : 0),
+          season: G.season, contract: 3, tier: t.tier
+        });
+        p.pot = Math.max(p.rating, potCap(clamp(p.rating + rint(6, 20) + (t.academy || 2), p.rating, 94))); p.product = t.id;
+        p.value = valueOf(p); p.academySeasons = 0;
+        if (rnd() < 0.55) { p.clubs.push({ id: t.id, from: G.season }); t.squad.push(p); }
+      }
+    } catch (e) { console.error('ov youth', e); }
     if (t.squad.length > 30) t.squad = t.squad.slice().sort((a, b) => b.rating - a.rating).slice(0, 30);
     fillSquad(G, t);
     t.wageBill = wageOf(t); t.wageBudget = Math.round(t.wageBill * 1.4 * 100) / 100;
@@ -6728,7 +6782,7 @@ function load(n) {
       } catch (eb) { }
     }
     if (!d) return false;
-    setCountry(d.G.cc || 'ZA'); G = d.G; SEED = d.seed; PID = d.pid; slot = want; try { kitFixAll(G); } catch (e) { } try { migrateR9(G); } catch (e) { console.error('migrateR9', e); } try { migratePortraits(G); } catch (e) { console.error('migratePortraits', e); } cupSchedule(G); try { ensureMM(G); } catch (e) { }
+    setCountry(d.G.cc || 'ZA'); G = d.G; SEED = d.seed; PID = d.pid; slot = want; try { kitFixAll(G); } catch (e) { } try { migrateLeagueNames(G); } catch (e) { }       try { citizenshipMigrate(G); } catch (e) { } try { migrateR9(G); } catch (e) { console.error('migrateR9', e); } try { migratePortraits(G); } catch (e) { console.error('migratePortraits', e); } cupSchedule(G); try { ensureMM(G); } catch (e) { }
     G.teams.forEach(t => { t.fin = t.fin || newFin(); t.youth = t.youth || []; t.squad.forEach(p => { p.value = valueOf(p); if (p.portrait) PORTRAIT_USE[p.portrait] = (PORTRAIT_USE[p.portrait] || 0) + 1; }); ensureLineup(t); });     G.watchlist = G.watchlist || []; G.pendingBids = G.pendingBids || []; G.pendingLoanOffers = G.pendingLoanOffers || []; seedAiClauses(G); try { updateOutgoingScouting(G); } catch (e) { }
     if (!G.africa) { initAfrica(G); initAfcon(G); buildCAF(G); }
     try { if (!G.ov) initOverseas(G); else ovEnsure(G); linkOverseas(G); injectRealPlayers(G); G.ov.teams.forEach(t => { t.fin = t.fin || newFin(); t.squad.forEach(p => { p.value = valueOf(p); }); ensureLineup(t); }); } catch (e) { console.error('overseas', e); }
