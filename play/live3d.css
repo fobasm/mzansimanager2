@@ -1,0 +1,248 @@
+/* live3d.css - styles for the advanced live match and its 3D view (loaded only when the 3D test switch is on) */
+.fpl.live.subIn{animation:subInPulse 1s ease-in-out 3}
+.fpl.live.subIn{animation:subInPulse 1s ease-in-out 3}
+@media(min-width:901px){
+#app:not(.live-full) nav.side{position:sticky;top:var(--hdrH,64px);align-self:flex-start;max-height:calc(100vh - var(--hdrH,64px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none}
+#app:not(.live-full) nav.side::-webkit-scrollbar{display:none}
+}
+.ticker{overflow:hidden;background:linear-gradient(180deg,#c81e24,#7a0f13);border-bottom:2px solid #450a0c;box-shadow:inset 0 1px 0 rgba(255,255,255,.25);font-size:13px;padding:6px 0 6px 74px;white-space:nowrap;position:relative}
+.ticker::before{content:"MZANSI";position:absolute;left:0;top:0;bottom:0;width:70px;background:#0c0c10;color:#fff;font-family:var(--head);font-weight:800;font-size:12px;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;clip-path:polygon(0 0,100% 0,82% 100%,0 100%);z-index:2}
+.ticker:hover .tk-track{animation-play-state:paused}
+/* ---------- live match ---------- */
+.livewrap{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.livebar{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:10px 12px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.livebar .nm{font-family:var(--head);font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.livebar .nm.a{text-align:right}
+.livebar .sc{font-family:var(--head);font-size:26px;font-weight:700;text-align:center;min-width:86px}
+.livebar .clock{display:block;font-family:var(--body);font-size:11.5px;color:var(--gold);font-weight:600}
+.livepitch{position:relative;width:100%;max-width:400px;aspect-ratio:560/360;margin:0 auto;border-radius:6px;overflow:hidden;border:2px solid rgba(255,255,255,.75);background:repeating-linear-gradient(90deg,#22894f 0 12.5%,#1c7a45 12.5% 25%)}
+.livepitch i{position:absolute;border:2px solid rgba(255,255,255,.55);pointer-events:none}
+.livepitch .hl{top:0;bottom:0;left:50%;width:0;border-width:0 0 0 2px}
+.livepitch .cc{left:50%;top:50%;width:18%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%}
+.livepitch .bx1{top:22%;bottom:22%;left:0;width:11%;border-left:0}
+.livepitch .bx2{top:22%;bottom:22%;right:0;width:11%;border-right:0}
+.fpl.live{transition:left .12s linear,top .12s linear;width:46px}
+.fpl.live .pface{width:18px;height:18px}
+.fpl.live .prate{font-size:9px;min-width:10px}
+.fpl.live .ppos{font-size:6.5px;padding:0 2px}
+.fpl.live .fnm2{max-width:44px;font-size:7px;padding:0 3px;margin-top:1px}
+.fpl.live .cband{width:8px;height:8px;font-size:5px;top:-2px;right:-2px}
+.fpl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;width:78px;background:none;border:0;padding:0;cursor:pointer;color:#fff}
+.fpl .prow3{display:flex;align-items:center;justify-content:center;gap:3px}
+.fpl .prate{font-family:var(--head);font-weight:800;font-size:12px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7);min-width:14px;text-align:right}
+.fpl .ppos{font-size:8.5px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);border-radius:3px;padding:1px 3px}
+.fpl .pface{width:32px;height:32px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);position:relative;flex:0 0 auto;overflow:hidden}
+.fpl .pface .face{width:100%!important;height:100%!important;border-radius:50%!important}
+.fpl .fnm2{margin-top:2px;max-width:76px;padding:1px 5px;border-radius:3px;background:rgba(0,0,0,.65);font-size:9.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fpl .cbadge{position:absolute;top:100%;left:50%;transform:translateX(-50%);min-width:16px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.5);margin-top:1px;background:var(--gold);color:#111;font-size:8.5px;font-weight:900;padding:0 5px;border-radius:3px;line-height:1.5;letter-spacing:.3px}
+.fpl.sel .pface{box-shadow:0 0 0 3px var(--gold),0 1px 3px rgba(0,0,0,.45)}
+.liveticker{max-height:180px;overflow:auto;border-top:1px solid var(--line)}
+.tick{display:grid;grid-template-columns:38px 20px 1fr;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:13.5px;align-items:baseline}
+.tick .m{font-family:var(--head);color:var(--gold)}
+.tick:last-child{border-bottom:none}
+.tick.goal{color:var(--gold);font-weight:700}
+.livespot{display:flex;align-items:center;gap:10px;padding:8px 12px;margin:8px 12px 6px auto;width:max-content;max-width:75%;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r)}
+.hero,.livewrap{box-shadow:0 8px 26px rgba(0,0,0,.34)}
+.mmx .fpl.sel .pface{box-shadow:0 0 0 3px #f2b928,0 1px 3px rgba(0,0,0,.45)}
+.mmx .hero,.mmx .livewrap{background:rgba(18,22,27,.92);border:1px solid #2a3037;box-shadow:none;border-radius:0}
+.mmx .livebar{background:#161a20;border-bottom:1px solid #2a3037}
+.mmx .livebar .clock{color:#f2b928}
+.mmx .liveticker{border-top:1px solid #2a3037}
+.mmx .tick{border-bottom:1px solid #262c33;color:#e6e9ed}
+.mmx .tick.goal{color:#f2b928}
+.mmx .livespot{background:#1b2027;border:1px solid #2f363e}
+.mmx .livepitch{border-color:#2a3037;box-shadow:0 0 0 1px #232a31}
+.livepitch.v3d{max-width:none;aspect-ratio:16/9;background:#0b111b}
+.livepitch.v3d>i,.livepitch.v3d>.ball,.livepitch.v3d>.fpl{display:none}
+#live3dCv{display:none}
+.livepitch.v3d #live3dCv{display:block;position:absolute;inset:0;width:100%;height:100%}
+.cam3d{position:absolute;top:6px;right:6px;z-index:8;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:82%}
+.cam3d button{background:rgba(10,14,20,.72);color:#e6e9ed;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:3px 9px;font:600 11px var(--body);cursor:pointer}
+.cam3d button:hover{border-color:#f2b928}
+.cam3d button[aria-pressed="true"],.cam3d button[data-lv]{background:#f2b928;color:#1c1505;border-color:#f2b928}
+#app.live-full .livepitch.v3d{width:min(100%,calc((100vh - 160px)*1.7778));max-width:100%}
+@media(max-width:900px),(max-height:500px){
+.cam3d{gap:3px;top:4px;right:4px}
+.cam3d button{padding:2px 6px;font-size:9.5px}
+}
+.livedual{display:flex;gap:8px;align-items:flex-start;justify-content:center;width:100%;flex:0 0 auto}
+.live3dwrap{position:relative;flex:2.1 1 0;min-width:0;aspect-ratio:16/9;border:2px solid #2a3037;border-radius:6px;overflow:hidden;background:#0b111b}
+.live3dwrap #live3dCv{display:block;position:absolute;inset:0;width:100%;height:100%}
+#app .livedual .livepitch{flex:1 1 0!important;width:auto!important;max-width:none!important;min-width:0;margin:0!important;aspect-ratio:560/360}
+.live3dwrap.fs{position:fixed;inset:0;width:100vw;height:100vh;z-index:900;aspect-ratio:auto;border:0;border-radius:0;background:#000;flex:none}
+.live3dwrap.fs .cam3d{top:10px;right:10px;max-width:70%;gap:6px}
+.live3dwrap.fs .cam3d button{font-size:13px;padding:6px 12px}
+.cam3d .fsb{background:#f2b928;color:#1c1505;border-color:#f2b928}
+.cam3d button[data-lp]{background:#c4262e;border-color:#c4262e;color:#fff}
+@media(max-width:700px){
+.livedual{flex-direction:column;align-items:stretch}
+.live3dwrap{flex:none;width:100%}
+#app .livedual .livepitch{flex:none!important;width:100%!important}
+}
+#app.live-full{position:fixed;inset:0;z-index:500;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+#app.live-full>header.top,#app.live-full>.ticker,#app.live-full #appFooterWrap,#app.live-full>.actionbar{display:none!important}
+#app.live-full .shellbody{display:flex;max-width:none;margin:0;flex:1;min-height:0;overflow:hidden}
+#app.live-full .shellbody nav.side{display:none!important}
+#app.live-full main{max-width:none;margin:0;padding:0;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#app.live-full #v-match.on{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#app.live-full .livewrap{height:100vh;max-height:100vh;flex:1;min-height:0;display:flex;border-radius:0;border:0;gap:0;overflow:hidden}
+#app.live-full .livemain{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;flex:1 1 62%;min-width:0;min-height:0;overflow:auto;padding:6px 8px;gap:4px;box-sizing:border-box}
+#app.live-full .livebar,#app.live-full .livepitch,#app.live-full .chipbar{width:min(100%,86vh);max-width:100%;flex:0 0 auto}
+#app.live-full .livebar{display:flex;align-items:center;justify-content:center;gap:12px;margin:0;padding:3px;background:none;border:0}
+#app.live-full .livebar .nm{flex:0 0 auto;max-width:150px}
+#app.live-full .livepitch{margin:2px 0}
+#app.live-full #liveBanner{flex:0 0 auto}
+#app.live-full .chipbar{margin:0;justify-content:flex-start;background:none;border:0;padding:6px 0}
+#app.live-full #liveSpot{position:absolute;right:10px;bottom:10px;left:10px;display:flex;justify-content:flex-end;pointer-events:none;z-index:5}
+#app.live-full #liveSpot .livespot{margin:0;pointer-events:auto}
+#app.live-full .liveside{flex:1 1 38%;min-width:220px;max-width:36%;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--line);box-sizing:border-box}
+#app.live-full .livesideHead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex:0 0 auto;padding:9px 12px;font-family:var(--head);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12.5px;color:var(--gold);background:var(--panel2);border-bottom:1px solid var(--line)}
+#app.live-full .liveticker{flex:1;min-height:0;max-height:none;overflow:auto;border-top:0}
+#app.live-full .chip[data-sp][aria-pressed="true"],#app.live-full #livePause[aria-pressed="true"]{box-shadow:0 0 0 2px rgba(245,197,24,.4),0 0 10px rgba(245,197,24,.45)}
+#app.live-full .chip[data-sp]{min-width:38px;text-align:center}
+#app.live-full #livePcard{position:absolute;left:10px;bottom:10px;z-index:6;pointer-events:none}
+#livePcard .livepcard{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;gap:4px;width:120px;height:120px;max-width:120px;padding:8px 6px;box-sizing:border-box;overflow:hidden}
+#livePcard .livepcard svg{flex:0 0 auto}
+#livePcard .livepcard div{align-items:center;width:100%;gap:1px}
+#livePcard .livepcard b{font-size:12px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#livePcard .livepcard .hint{font-size:10px;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.livepcard{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;width:116px;aspect-ratio:1/1;padding:8px 6px;box-sizing:border-box;overflow:hidden;background:var(--panel2);border:1px solid var(--gold);border-radius:var(--r);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.livepcard svg{flex:0 0 auto}
+.livepcard div{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;width:100%}
+.livepcard b{font-size:12px;line-height:1.15;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.livepcard .hint{font-size:10px;line-height:1.2;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app.live-full .livepitch .fpl.live{cursor:pointer}
+.liveStats{flex:0 0 auto;padding:6px 12px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tickFilter{flex:0 0 auto;display:flex;gap:6px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tickFilter button{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:11px;color:var(--dim);cursor:pointer}
+.tickFilter button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#1c1505;font-weight:700}
+.liveticker.f-key::before,.liveticker.f-goals::before{display:block;padding:6px 12px;font-size:11px;color:var(--dim);border-bottom:1px solid var(--line)}
+.liveticker.f-key::before{content:"Showing key moments only"}
+.liveticker.f-goals::before{content:"Showing goals only"}
+.liveticker.f-key .tick.sp{display:none}
+.liveticker.f-goals .tick:not(.goal){display:none}
+#liveFT{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 22px;border-radius:12px;background:rgba(0,0,0,.78);border:1px solid var(--gold);color:#fff;pointer-events:none;animation:liveFTin .5s ease both}
+#liveFT small{color:var(--gold);font-weight:800;letter-spacing:.22em;font-size:11px}
+#liveFT b{font-size:20px;white-space:nowrap}
+@keyframes liveFTin{from{opacity:0;transform:translate(-50%,-44%) scale(.92)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+#rotateHint{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:600;display:flex;align-items:center;gap:10px;max-width:92vw;padding:9px 12px;background:var(--panel2);border:1px solid var(--gold);border-radius:999px;color:var(--ink,#fff);font-size:12.5px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#rotateHint button{background:var(--gold);color:#1c1505;border:0;border-radius:999px;padding:4px 12px;font-weight:700;font-size:12px;cursor:pointer;flex:0 0 auto}
+#app.live-full #liveDone{position:fixed;left:16px;bottom:16px;z-index:50}
+#app.live-full .liveMgrBar{display:flex;justify-content:space-between;align-items:center;width:min(100%,86vh);max-width:100%;margin:0 auto;padding:0 2px;flex:0 0 auto}
+.liveMgr{display:flex;align-items:center;gap:5px;max-width:46%;color:var(--dim);font-size:10.5px;font-weight:600}
+.liveMgr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.liveMgr svg,.liveMgr img{display:block;width:22px;height:22px;border-radius:50%;flex:0 0 auto}
+.liveMgr-a{flex-direction:row-reverse;text-align:right}
+.livepitch.paused>*{filter:brightness(.55) saturate(.7)}
+.livepitch.paused::after{content:"PAUSED";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;padding:6px 18px;border-radius:999px;background:rgba(0,0,0,.72);border:1px solid var(--gold);color:var(--gold);font-weight:800;letter-spacing:.18em;font-size:14px;pointer-events:none}
+@media(max-width:760px){
+#app.live-full .livewrap{flex-direction:column}
+#app.live-full .livemain{flex:0 0 auto;overflow:visible;justify-content:flex-start}
+#app.live-full .liveside{flex:1;min-width:0;max-width:none;border-left:0;border-top:1px solid var(--line)}
+}
+#liveDone{background:var(--gold)!important;color:#1c1505!important;border-color:var(--gold)!important;font-weight:700;animation:liveDoneGlow 1.4s ease-in-out infinite}
+@keyframes liveDoneGlow{0%,100%{box-shadow:0 0 6px 1px var(--gold),0 0 0 1px var(--gold)}50%{box-shadow:0 0 18px 5px var(--gold),0 0 0 1px var(--gold)}}
+/* live scoreboard */ .mmx .livebar{background:#161a20;border-bottom:2px solid #f2b928;padding:12px 14px}
+.livebar .nm{display:flex;align-items:center;gap:9px;font:700 clamp(14px,2.4vw,19px) var(--head);color:#fff}
+.livebar .nm.a{justify-content:flex-end}
+.livebar #liveScore{display:inline-block;background:#0b0f14;border:1px solid #2f363e;border-radius:6px;padding:2px 14px;font-size:clamp(24px,4.6vw,32px);color:#fff;letter-spacing:.05em}
+.livebar .clock{display:block;width:max-content;margin:5px auto 0;padding:2px 11px;border-radius:10px;background:#2c333b;color:#c9ced4;font:600 11.5px var(--body);letter-spacing:.04em}
+.livebar .clock.lv{background:#3a1d1d;color:#ff8a84}
+.livebar .clock.lv::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#e5322d;margin-right:6px;animation:lvpulse 1.2s infinite}
+.livebar .clock.pz{background:#3a3220;color:#f2b928}
+.livebar .clock.ft{background:#f2b928;color:#1c1505}
+.mmx .liveMgr{color:#8f98a2}
+.mmx .livesideHead,#app.live-full .mmx .livesideHead{background:#161a20;color:#fff;border-bottom:2px solid #f2b928;letter-spacing:.1em}
+.mmx .liveside{background:#0f1318}
+.mmx .tick{display:grid;grid-template-columns:34px 22px 1fr;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid #2a3037;color:#c9ced4;font-size:13.5px}
+.mmx .tick .m{font:700 13px var(--head);color:#f2b928}
+.mmx .tick.goal{background:#1d2a20;color:#fff;border-left:3px solid #3ddc84}
+
+/* ===== 3D-only layout: no 2D pitch and no commentary panel (the 2D pitch stays in the page, off-screen, because the engine that drives the 3D players runs on it) ===== */
+#app .livedual .livepitch{position:absolute!important;left:-9999px!important;top:0!important;width:400px!important;height:257px!important;flex:none!important;visibility:hidden!important;pointer-events:none!important}
+.livedual{display:block!important}
+.liveside{display:none!important}
+#app.live-full .livemain{flex:1 1 100%!important;max-width:none!important;width:100%!important}
+.live3dwrap:not(.fs){flex:none!important;display:block;width:min(100%,calc((100vh - 150px) * 16 / 9))!important;margin:0 auto}
+.cam3d button[data-lv]{display:none!important}
+
+/* control buttons: wrap instead of being cut off */
+#app.live-full .chipbar,.chipbar{flex-wrap:wrap!important;overflow:visible!important;width:100%!important;max-width:none!important;justify-content:center!important;gap:6px!important;row-gap:6px}
+#app.live-full .chipbar .chip{flex:0 0 auto}
+@media (max-height:460px){#app.live-full .chipbar .chip{padding:5px 10px!important;font-size:12px!important}}
+
+/* broadcast-style scoreboard: full club names and bigger crests */
+#app .livebar{width:min(100%,calc((100vh - 150px) * 16 / 9))!important;margin:0 auto 6px!important;padding:8px 18px!important;border-radius:14px!important;border:1px solid rgba(255,255,255,.16)!important;background:linear-gradient(180deg,#22304d 0%,#0c1424 100%)!important;box-shadow:0 12px 26px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 8px rgba(0,0,0,.45)!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px}
+#app .livebar .nm{display:flex;align-items:center;gap:10px;font-weight:800!important;font-size:clamp(13px,2.4vw,20px)!important;letter-spacing:.4px;text-transform:uppercase;text-shadow:0 2px 4px rgba(0,0,0,.6);min-width:0;flex:1 1 0}
+#app .livebar .nm.a{justify-content:flex-end;text-align:right}
+#app .livebar .nm .tn{white-space:normal;line-height:1.1;overflow:hidden}
+#app .livebar .nm .crest,#app .livebar .nm svg,#app .livebar .nm img{filter:drop-shadow(0 3px 5px rgba(0,0,0,.65));flex:none}
+#app .livebar .sc{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 16px;border-radius:10px;background:rgba(0,0,0,.45);box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}
+#app .livebar .sc #liveScore{font-size:clamp(22px,4.2vw,34px);font-weight:900;letter-spacing:1px;color:#fff;text-shadow:0 0 12px rgba(245,197,24,.45)}
+
+/* highlights veil */
+.live3dwrap{position:relative}
+.hlVeil{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .45s ease;background:radial-gradient(ellipse at 50% 40%,rgba(22,44,80,.94),rgba(5,9,18,.98) 70%)}
+.hlVeil.on{opacity:1}
+.hlVeil .hlIn{text-align:center;width:min(78%,520px)}
+.hlVeil .hlClock{font-size:clamp(40px,11vw,84px);font-weight:900;letter-spacing:2px;color:#fff;text-shadow:0 0 26px rgba(245,197,24,.45)}
+.hlVeil .hlTxt{margin-top:2px;font-size:clamp(11px,2.2vw,14px);letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.hlVeil .hlBar{position:relative;margin:16px auto 8px;height:6px;border-radius:3px;background:rgba(255,255,255,.14)}
+.hlVeil .hlBar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#f5c518,#ffdf6b)}
+.hlVeil .hlBar b{position:absolute;top:-17px;transform:translateX(-50%);font-size:12px}
+.hlVeil .hlLast{min-height:18px;font-size:clamp(12px,2.4vw,15px);color:#f5c518;font-weight:700}
+.cam3d{z-index:6}
+
+/* 3D tells the story itself: no 2D banners or spotlight cards on top of it */
+#liveBanner,#liveSpot,#livePcard{display:none!important}
+
+
+/* r22: scoreboard now lives inside the 3D canvas; hide the page one, and move the camera buttons to the bottom-right so nothing overlaps */
+#app .livebar,#app .liveMgrBar{display:none!important}
+.cam3d{top:auto!important;bottom:6px!important;right:6px!important;max-width:46%!important}
+.live3dwrap.fs .cam3d{top:auto!important;bottom:12px!important;right:12px!important;max-width:44%!important}
+
+
+/* r22 waiting screen between highlights */
+.hlVeil{top:12%!important;background:linear-gradient(180deg,rgba(4,8,16,0) 0,rgba(4,8,16,.9) 14%,rgba(5,10,20,.97) 100%)!important}
+.hlVeil .hlBg{position:absolute;inset:0;overflow:hidden;z-index:0}
+.hlVeil .hlBeam{position:absolute;top:-30%;width:42%;height:150%;background:linear-gradient(180deg,rgba(255,236,170,.22),rgba(255,236,170,0) 70%);transform-origin:50% 0;filter:blur(8px);animation:hlSway 9s ease-in-out infinite alternate}
+.hlVeil .b1{left:-6%;transform:rotate(-22deg)}.hlVeil .b2{left:30%;animation-delay:-3s;transform:rotate(0deg);opacity:.7}.hlVeil .b3{right:-6%;transform:rotate(22deg);animation-delay:-6s}
+@keyframes hlSway{from{transform:rotate(var(--r,0deg)) translateX(-14px)}to{transform:rotate(var(--r,0deg)) translateX(14px)}}
+.hlVeil .b1{--r:-22deg}.hlVeil .b3{--r:22deg}
+.hlVeil .hlPitch{position:absolute;left:-10%;right:-10%;bottom:-8%;height:58%;opacity:.5;background:repeating-linear-gradient(90deg,rgba(32,120,60,.35) 0 9%,rgba(26,100,50,.35) 9% 18%);transform:perspective(380px) rotateX(58deg);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(180deg,transparent,#000 60%);mask-image:linear-gradient(180deg,transparent,#000 60%)}
+.hlVeil .hlIn{position:relative;z-index:1;width:min(88%,560px);display:flex;flex-direction:column;align-items:center;gap:clamp(3px,1.2vh,9px)}
+.hlVeil .hlLive{font:800 11px var(--body);letter-spacing:3px;color:#fff;display:flex;align-items:center;gap:7px}
+.hlVeil .hlLive em{font-style:normal;color:#f5c518;letter-spacing:2px}
+.hlVeil .hlDot{width:9px;height:9px;border-radius:50%;background:#ff3b30;box-shadow:0 0 10px #ff3b30;animation:hlPulse 1.2s ease-in-out infinite}
+@keyframes hlPulse{50%{opacity:.25;transform:scale(.7)}}
+.hlVeil .hlRingWrap{position:relative;width:clamp(78px,24vh,128px);aspect-ratio:1}
+.hlVeil .hlRing{width:100%;height:100%;transform:rotate(-90deg)}
+.hlVeil .hlRing circle{fill:none;stroke-width:6}.hlVeil .rb{stroke:rgba(255,255,255,.12)}
+.hlVeil .rf{stroke:#f5c518;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(245,197,24,.6));transition:stroke-dashoffset .3s linear}
+.hlVeil .hlClock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(24px,7.5vh,42px)!important;font-weight:900;color:#fff;text-shadow:0 0 18px rgba(245,197,24,.4)}
+.hlVeil .hlTxt{margin:0!important;font-size:clamp(10px,2vh,12px)!important;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.hlVeil .hlTxt::after{content:'';display:inline-block;width:1.4em;text-align:left;animation:hlDots 1.4s steps(4) infinite}
+@keyframes hlDots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+.hlVeil .hlStats{width:min(100%,380px);font:600 clamp(10px,2vh,13px) var(--body);color:#dfe5ee}
+.hlVeil .hlStats .r{display:flex;justify-content:space-between;align-items:center;padding:1px 0}.hlVeil .hlStats .r b{width:3em;font-weight:800;color:#fff}.hlVeil .hlStats .r b:last-child{text-align:right}.hlVeil .hlStats .r span{flex:1;text-align:center;color:rgba(255,255,255,.55);letter-spacing:1px;text-transform:uppercase;font-size:.85em}
+.hlVeil .hlStats .pb{display:flex;height:4px;border-radius:2px;overflow:hidden;margin:1px 0 3px;gap:2px}.hlVeil .hlStats .pb i{display:block;height:100%}
+.hlVeil .hlBar{width:100%;margin:12px 0 4px!important}
+.hlVeil .hlBar u{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:rgba(255,255,255,.35)}
+.hlVeil .hlLast{min-height:16px;font-size:clamp(11px,2vh,14px)!important}
+@media (max-height:340px){.hlVeil .hlStats .r:nth-child(n+4){display:none}.hlVeil .hlRingWrap{width:64px}}
+
+/* batch 5: the DOM score bars never show in 3D (the canvas scoreboard is the only one) */
+body.mm3d .livebar,body.mm3d .liveMgrBar,#app.live-full .livebar,#app.live-full .liveMgrBar{display:none!important}
+.hlVeil .hlIn{padding-top:clamp(40px,15%,64px)!important;box-sizing:border-box}
+.hlVeil .hlLive{margin-top:2px}
+@media (max-height:460px){.hlVeil .hlRingWrap{width:74px!important;height:74px!important}.hlVeil .hlClock{font-size:24px!important}.hlVeil .hlBar,.hlVeil .hlLast{display:none!important}.hlVeil .hlIn{padding-top:44px!important;gap:3px!important}.hlVeil .hlStats .r{font-size:11px!important;line-height:1.25!important}}
+@media (max-height:460px){.hlVeil{align-items:flex-start!important}.hlVeil .hlIn{padding-top:42px!important;justify-content:flex-start!important;gap:2px!important}.hlVeil .hlRingWrap{width:62px!important;height:62px!important}.hlVeil .hlClock{font-size:20px!important}}
+
+/* batch 6: Subs button bottom-left, small exit cross, no Full screen button */
+.cam3dL{position:absolute;left:12px;bottom:12px;z-index:9}
+.cam3dL button{background:rgba(10,14,20,.78);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 14px;font:700 13px var(--body,system-ui);cursor:pointer}
+.cam3dL button:disabled{opacity:.4}
+.live3dwrap:not(.fs) .cam3dL,.live3dwrap:not(.fs) .x3d{display:none}
+.x3d{position:absolute;right:10px;top:10px;z-index:9;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(10,14,20,.5);color:#fff;font:700 14px system-ui;line-height:1;cursor:pointer;opacity:.7;display:flex;align-items:center;justify-content:center;padding:0}
+.live3dwrap.fs .x3d{top:calc(env(safe-area-inset-top,0px) + 70px)}

@@ -2019,7 +2019,7 @@ function runPeriod(G, ctx, t0, t1) {   if (ctx.forfeit) return;   /* forfeited: 
     const teamId = side === 'h' ? ctx.h : ctx.a;
     for (let i = 0; i < n; i++) {
       const cand = xi.map((p, idx) => ({ p, slot: slots[idx] || p.pos }));
-      const sc = wpick(cand, x => POS_ATT[x.slot] * Math.pow(x.p.rating / 68, 1.8)).p;
+      const sc = wpick(cand, x => (x.slot === 'GK' ? 0 : POS_ATT[x.slot]) * Math.pow(x.p.rating / 68, 1.8)).p;
       const helpers = cand.filter(x => x.p !== sc && x.slot !== 'GK');
       const as = rnd() < 0.7 && helpers.length ? wpick(helpers, x => POS_ATT[x.slot] * 0.7 + 0.5).p : null;
       const e = {
@@ -2044,6 +2044,20 @@ if (rnd() < 0.9 * frac * 2) {
       made.push({ min: rint(t0, t1), type: 'injury', side, team: teamId, scorer: p.id, sName: p.name });
       p.pendingInj = rint(1, 5);
     }
+  });
+  /* a red card has a real effect inside the same period: the ten men score less, the other side gets extra chances */
+  made.filter(e => e.type === 'card' && e.card === 'red').forEach(rc => {
+    const span = Math.max(1, t1 - t0 + 1), rem = Math.max(0, (t1 - rc.min) / span), opp = rc.side === 'h' ? 'a' : 'h';
+    for (let i = made.length - 1; i >= 0; i--) { const e = made[i]; if (e.type === 'goal' && e.side === rc.side && e.min > rc.min && rnd() < 0.45) { made.splice(i, 1); if (rc.side === 'h') ctx.hg--; else ctx.ag--; } }
+    const extra = Math.min(3, poisson((opp === 'h' ? xgH : xgA) * (span / 90) * rem * 0.7));
+    const xi = opp === 'h' ? ctx.xiH : ctx.xiA, slots = opp === 'h' ? ctx.slotsH : ctx.slotsA, teamId = opp === 'h' ? ctx.h : ctx.a;
+    for (let i = 0; i < extra; i++) {
+      const cand = xi.map((p, idx) => ({ p, slot: slots[idx] || p.pos })), sc = wpick(cand, x => (x.slot === 'GK' ? 0 : POS_ATT[x.slot]) * Math.pow(x.p.rating / 68, 1.8)).p, helpers = cand.filter(x => x.p !== sc && x.slot !== 'GK'), as = rnd() < 0.7 && helpers.length ? wpick(helpers, x => POS_ATT[x.slot] * 0.7 + 0.5).p : null;
+      made.push({ min: Math.min(t1, rc.min + 1 + rint(0, Math.max(0, t1 - rc.min - 1))), type: 'goal', side: opp, team: teamId, scorer: sc.id, sName: sc.name, assist: as ? as.id : null, aName: as ? as.name : null });
+      if (opp === 'h') ctx.hg++; else ctx.ag++;
+    }
+    /* the player who was sent off cannot score afterwards */
+    made.forEach(e => { if (e.type === 'goal' && e.scorer === rc.scorer && e.min > rc.min) { const x2 = (rc.side === 'h' ? ctx.xiH : ctx.xiA).filter(p => p.id !== rc.scorer && (rc.side === 'h' ? ctx.slotsH : ctx.slotsA)[(rc.side === 'h' ? ctx.xiH : ctx.xiA).indexOf(p)] !== 'GK'); if (x2.length) { const q = pick(x2); e.scorer = q.id; e.sName = q.name; if (e.assist === q.id) { e.assist = null; e.aName = null; } } } });
   });
   made.sort((x, y) => x.min - y.min);
   ctx.ev = ctx.ev.concat(made);
@@ -4093,8 +4107,9 @@ function playContinentalRound(G, key, trophyName, prizeAmt, historyKey, newsKind
     let winner, pens = null;
     if (aggA === aggB) {
       let pa = 0, pb = 0;
-      do { pa += rnd() < 0.75 ? 1 : 0; pb += rnd() < 0.74 ? 1 : 0; } while (pa === pb);
-      pens = [pa + 3, pb + 3]; winner = pa > pb ? A : B;
+      const LP = (G.contDone && G.contDone.pens && G.contDone.k === key && G.contDone.stage === c.stage && contSame(G.contDone.a, A) && contSame(G.contDone.b, B)) ? G.contDone.pens : null;
+      if (LP && LP.a !== LP.b) { pens = [LP.a, LP.b]; winner = LP.a > LP.b ? A : B; }
+      else { do { pa += rnd() < 0.75 ? 1 : 0; pb += rnd() < 0.74 ? 1 : 0; } while (pa === pb); pens = [pa + 3, pb + 3]; winner = pa > pb ? A : B; }
     } else winner = aggA > aggB ? A : B;
     ties.push({ a: A, b: B, leg1, leg2, aggA, aggB, pens, winner, stage: c.stage, single: c.stage === 3 });
   }
@@ -4148,8 +4163,9 @@ function playKnockoutRound(G, comp, rounds, prize) {
     let winner, pens = null;
     if (ctx.hg === ctx.ag) {
       let ph = 0, pa = 0;
-      do { ph += rnd() < 0.76 ? 1 : 0; pa += rnd() < 0.74 ? 1 : 0; } while (ph === pa);
-      pens = [ph + 3, pa + 3]; winner = ph > pa ? h : a;
+      const KP = KL && G.contDone && G.contDone.pens;
+      if (KP && KP.a !== KP.b) { pens = [KP.a, KP.b]; winner = KP.a > KP.b ? h : a; }
+      else { do { ph += rnd() < 0.76 ? 1 : 0; pa += rnd() < 0.74 ? 1 : 0; } while (ph === pa); pens = [ph + 3, pa + 3]; winner = ph > pa ? h : a; }
     } else winner = ctx.hg > ctx.ag ? h : a;
     if (!KL) finishMatch(G, ctx);
     ties.push({ h, a, hg: ctx.hg, ag: ctx.ag, pens, winner, stage: comp.stage });
