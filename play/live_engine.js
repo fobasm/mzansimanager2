@@ -535,7 +535,7 @@ function skipLive() {
         const q = ls.pos[key] || (ls.pos[key] = { x: bx, y: by });
         if (ls.ft && !LIVE_REDUCE_MOTION) {
           ls.ftAt = ls.ftAt || now;
-          if (now - ls.ftAt > 1200 + i * 140 + (away ? 70 : 0)) {
+          if (now - ls.ftAt > (ls.pso || ls._skipped ? 1200 : 7000) + i * 140 + (away ? 70 : 0)) {
             /* full time: walk off towards the tunnel at the middle of the bottom touchline */
             const wx = 50 + ((i % 4) - 1.5) * 3, wy = 135;
             const dx = wx - q.x, dy = wy - q.y, dd = Math.hypot(dx, dy) || 1, st = Math.min(0.3, dd);

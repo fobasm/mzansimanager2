@@ -203,8 +203,8 @@
 
     /* ad boards: LED strips round the pitch */
     var mkBoards = function () {
-      var tx = (L.tex && L.tex.mm) ? L.tex : null, c = cnv(1536, 120), g = c.getContext('2d');
-      if (tx) { g.drawImage(tx.mm, 0, 0); g.drawImage(tx.pa, 768, 0); } else { g.fillStyle = '#18222f'; g.fillRect(0, 0, 1536, 120); g.fillStyle = '#f2b928'; g.font = '800 50px Arial'; g.textAlign = 'center'; g.fillText('MZANSI MANAGER', 384, 76); g.fillStyle = '#fff'; g.fillRect(768, 0, 768, 120); g.fillStyle = '#0e2a3a'; g.fillText('panar.co.za', 1152, 76); }
+      var tx = (L.tex && L.tex.mm) ? L.tex : null, c = cnv(3072, 240), g = c.getContext('2d');
+      if (tx) { g.drawImage(tx.mm, 0, 0); g.drawImage(tx.pa, 1536, 0); } else { g.scale(2, 2); g.fillStyle = '#18222f'; g.fillRect(0, 0, 1536, 120); g.fillStyle = '#f2b928'; g.font = '800 50px Arial'; g.textAlign = 'center'; g.fillText('MZANSI MANAGER', 384, 76); g.fillStyle = '#fff'; g.fillRect(768, 0, 768, 120); g.fillStyle = '#0e2a3a'; g.fillText('panar.co.za', 1152, 76); }
       return c;
     };
     R.boardCanvas = mkBoards(); R.boardTexSrc = L.tex || null;
@@ -223,7 +223,7 @@
 
     /* stands + crowd */
     R.stands = {};
-    var S = typeof L3STANDS !== 'undefined' ? L3STANDS : null;
+    var S = L.stands || (typeof L3STANDS !== 'undefined' ? L3STANDS : null);
     var bodyGeo = new T.BoxGeometry(0.46, 0.6, 0.34), headGeo = new T.SphereGeometry(0.17, 6, 4);
     var uni = { uTime: { value: 0 }, uJump: { value: 0 }, uStH: { value: 0 }, uStA: { value: 0 }, uArH: { value: 0 }, uArA: { value: 0 }, uClH: { value: 0 }, uClA: { value: 0 }, uJH: { value: 0 }, uJA: { value: 0 } };
     R.crowdU = uni;
@@ -259,6 +259,7 @@
       bodyGeo.setAttribute('aPh', new T.InstancedBufferAttribute(ph, 1)); ib.geometry = bodyGeo.clone(); ib.geometry.setAttribute('aPh', new T.InstancedBufferAttribute(ph, 1));
       ih.geometry = headGeo.clone(); ih.geometry.setAttribute('aPh', new T.InstancedBufferAttribute(ph, 1)); ib.geometry.setAttribute('aTm', new T.InstancedBufferAttribute(tmA, 1)); ih.geometry.setAttribute('aTm', new T.InstancedBufferAttribute(tmA, 1));
       ib.frustumCulled = false; ih.frustumCulled = false; ib.instanceColor.needsUpdate = true; ih.instanceColor.needsUpdate = true;
+      if (L.tier === 2) { var rA = st(0, 1), rB = st(1, 1), mx2 = (rA[0] + rB[0]) / 2, mz2 = (rA[2] + rB[2]) / 2, dx2 = 52.5 - mx2, dz2 = 34 - mz2, dl = Math.hypot(dx2, dz2) || 1, ox = dx2 / dl * 7, oz = dz2 / dl * 7, ry = rA[1] + 1.2; var rg2 = new T.BufferGeometry(), rp = [rA[0], ry, -rA[2], rB[0], ry, -rB[2], rB[0] + ox, ry - 1.4, -(rB[2] + oz), rA[0], ry, -rA[2], rB[0] + ox, ry - 1.4, -(rB[2] + oz), rA[0] + ox, ry - 1.4, -(rA[2] + oz)]; rg2.setAttribute('position', new T.Float32BufferAttribute(rp, 3)); rg2.computeVertexNormals(); grp.add(new T.Mesh(rg2, mat('#1b2232', { side: T.DoubleSide, roughness: 0.5 }))); }
       grp.add(ib); grp.add(ih); scene.add(grp); R.stands[id] = grp;
       /* raised arms / clapping hands */
       try {
@@ -352,6 +353,7 @@
     var sleeve = new T.MeshStandardMaterial({ map: shirtTexture(kit.shirt, kit.alt || l3lt(kit.shirt, 0.4), 0, true), roughness: 0.75, color: kit.sleeve ? col(kit.sleeve) : 0xffffff });
     var shorts = clMat(kit.shorts || '#1b1e26', 0.8), sock = clMat(kit.sock || kit.shirt, 0.8), boot = clMat(o.boot || '#0b0b0e', 0.5);
     var P = { g: g, root: root, S: S, o: o, mats: [shirt] };
+    if (o.role === 'bb') { var bl = new T.Mesh(new T.SphereGeometry(0.11, 10, 8), new T.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.6 })); bl.position.set(0.3 * S, 1.0 * S, 0.16 * S); root.add(bl); }
     var add = function (par, geo, m, x, y, z) { var me = new T.Mesh(geo, m); me.position.set(x || 0, y || 0, z || 0); me.castShadow = true; par.add(me); return me; };
     P.hip = new T.Group(); P.hip.position.y = 0.92; root.add(P.hip);
     var torso = add(P.hip, new T.CapsuleGeometry(0.165, 0.36, 4, 12), shirt, 0, 0.3, 0); torso.scale.set(1.2, 1, 0.72); P.torso = torso;
@@ -443,6 +445,7 @@
     st.tr = (st.tr || 0) + (turn - (st.tr || 0)) * Math.min(1, dt * 6);
     st.x = o.x; st.z = o.z;
     var ps = (o.pose || '').split(':'), pz = ps[0], pr = ps.length > 1 ? +ps[1] : 0.5;
+    var gkHi = false; if (pz === 'sdhigh') { pz = 'dive'; gkHi = true; }
     if (pz === 'cheer' && o.p && ls && ls.sp && ls.sp.gEv && ls.sp.gEv.scorer === o.p.id) { var cb = ls.sp.celeb || 'plane'; if (v > 0.5) pz = cb === 'plane' ? 'plane' : cb === 'badge' ? 'badge' : cb === 'shush' ? 'shush' : cb === 'huddle' ? 'cheer' : ''; else pz = cb === 'flagslide' ? 'slide' : cb === 'kneel' ? 'kneel' : cb === 'dance' ? 'dance' : cb === 'shush' ? 'shush' : cb === 'flip' ? 'flip' : cb === 'badge' ? 'badge' : cb === 'plane' ? 'plane' : cb === 'clapsolo' ? 'cheer' : 'cheer'; }
     var ph = st.ph, A = (0.88 + 0.14 * F.vr) * 0.95 * v, run = v > 0.04;
     var legs = [], arms = [];
@@ -470,6 +473,9 @@
       if (pz === 'card') { if (i > 0) { sw = 3.05; el = 0.08; sd = 0.14; } else { sw = 0.25; el = 0.45; sd = 0.1; } }
       if (pz === 'head') { sw = 2.4; el = 0.3; sd = i * 0.6; }
       if (pz === 'dive') { sw = 3.0; el = 0.1; sd = i * 0.2; }
+      if (pz === 'scatch') { sw = 1.95; el = 0.25; sd = i * 0.1; }
+      if (pz === 'stip') { if (i > 0) { sw = 3.1; el = 0.05; sd = 0.1; } else { sw = 1.1; el = 0.5; sd = -0.2; } }
+      if (pz === 'spunch') { sw = 1.65; el = 1.9; sd = i * 0.12; }
       if (pz === 'down') { sw = 0.6 * i; el = 0.5; sd = i * 0.5; }
       if (pz === 'slide') { sw = -0.2; el = 0.25; sd = i * 1.0; }
       if (pz === 'tack') { sw = 0.7; el = 0.5; sd = i * 0.7; }
@@ -496,7 +502,11 @@
     if (pz === 'tack') { lean = 0.32; hipLift = -0.06; }
     if (pz === 'kick' || pz === 'pass') lean = pr < 0.35 ? -0.1 : 0.18;
     if (pz === 'down') { rollZ = Math.PI / 2 * 0.98; hipLift = -0.7; lean = 0; }
-    if (pz === 'dive') { var dz2 = 1; if (ls && ls.bs && ls.bs.to) dz2 = ls.bs.to.z > o.z ? 1 : -1; rollZ = -dz2 * 1.25 * Math.min(1, st.t); jump = 0.35 * Math.sin(Math.min(1, st.t) * 2.2); hipLift = -0.2; yaw = st.hd; }
+    var dz2 = 1; if (ls && ls.bs && ls.bs.to) dz2 = ls.bs.to.z > o.z ? 1 : -1;
+    if (pz === 'dive') { rollZ = -dz2 * (gkHi ? 1.05 : 1.25) * Math.min(1, st.t); jump = (gkHi ? 0.62 : 0.35) * Math.sin(Math.min(1, st.t) * 2.2); hipLift = gkHi ? -0.1 : -0.2; yaw = st.hd; }
+    if (pz === 'scatch') { jump = 0.14 * Math.sin(Math.min(1, st.t) * 3); lean = 0.12; }
+    if (pz === 'stip') { jump = 0.78 * Math.sin(Math.min(1, st.t) * 2.6); lean = -0.28; rollZ = -dz2 * 0.35 * Math.min(1, st.t); }
+    if (pz === 'spunch') { jump = 0.5 * Math.sin(Math.min(1, st.t) * 2.6); lean = -0.12; }
     if (pz === 'dance') { jump = Math.abs(Math.sin(now / 170)) * 0.1; twist = Math.sin(now / 340) * 0.6; lean = -0.05; }
     if (pz === 'clap') { lean = 0.08; }
     if (pz === 'hug') { lean = 0.22; jump = Math.abs(Math.sin(now / 210 + st.bx)) * 0.1; }
@@ -507,7 +517,7 @@
     if (pz === 'feint') { rollZ = Math.sin(now / 150 + F.vr * 3) * 0.2; twist = Math.sin(now / 150 + F.vr * 3) * 0.45; }
     st.fl = pz === 'flip' ? (st.fl || 0) + dt * 1.5 : 0;
     if (pz === 'flip') { var fa = Math.min(1, st.fl); pitchBody = -fa * 6.2832; jump = 0.9 * Math.sin(fa * Math.PI); lean = 0; hipLift = 0; }
-    st.t = (pz === 'dive') ? st.t + dt * 2.2 : 0;
+    st.t = (pz === 'dive' || pz === 'scatch' || pz === 'stip' || pz === 'spunch') ? st.t + dt * 2.2 : 0;
     /* blend every pose value so nothing snaps: movement flows from one action into the next */
     var C = F.cur; if (!C) { C = F.cur = { legs: [{ h: 0, k: 0.12, a: 0 }, { h: 0, k: 0.12, a: 0 }], arms: [{ s: 0, e: 0.35, d: 0.1 }, { s: 0, e: 0.35, d: 0.1 }], lean: 0.06, twist: 0, pitch: 0, roll: 0, lift: 0, jump: 0, ny: 0 }; }
     var act = pz && pz !== 'point' && pz !== 'feint', kb = 1 - Math.exp(-dt * (act ? 13 : 26)), kslow = 1 - Math.exp(-dt * 9);
@@ -621,7 +631,7 @@
     });
     Object.keys(R.people).forEach(function (k) { if (!seen[k] && R.people[k].g.visible) R.people[k].g.visible = false; });
     /* board textures pick up the sponsor art once it has loaded */
-    if (L.tex && R.boardTexSrc !== L.tex) { R.boardTexSrc = L.tex; var g2 = R.boardCanvas.getContext('2d'); g2.drawImage(L.tex.mm, 0, 0); g2.drawImage(L.tex.pa, 768, 0); (R.boardMats || []).forEach(function (m) { m.map.needsUpdate = true; }); R.boardTex.needsUpdate = true; }
+    if (L.tex && R.boardTexSrc !== L.tex) { R.boardTexSrc = L.tex; var g2 = R.boardCanvas.getContext('2d'); g2.drawImage(L.tex.mm, 0, 0); g2.drawImage(L.tex.pa, 1536, 0); (R.boardMats || []).forEach(function (m) { m.map.needsUpdate = true; }); R.boardTex.needsUpdate = true; }
     r.render(R.scene, cam);
     return true;
   };

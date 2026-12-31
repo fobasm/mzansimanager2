@@ -34,7 +34,7 @@
     var mo = new MutationObserver(function () {
       document.querySelectorAll('.mdCard.soon[data-m="3d"]').forEach(function (c) {
         c.classList.remove('soon');
-        var sm = c.querySelector('small'); if (sm) sm.textContent = 'Highlights, goals, cards and set pieces on a full 3D pitch. Every player with their real portrait.';
+        var sm = c.querySelector('small'); if (sm) sm.textContent = 'Experience full match in 3D.';
         var so = c.querySelector('.mdSoon'); if (so) { so.className = 'mdGo'; so.textContent = 'Play \u203a'; }
         var ic = c.querySelector('.mdIco svg'); if (ic) { ic.setAttribute('stroke', '#f2b928'); }
       });

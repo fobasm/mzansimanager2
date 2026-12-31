@@ -189,7 +189,7 @@
     var finish = function (o) { closeModal(); onDone(o); };
     open('Team talk', 'Dressing room', '<div class="pcQ" style="margin:8px 0 6px"><div class="pcBub" style="border-radius:12px">The dressing room is quiet. What do you say to the players?</div></div>', opts, 'talkSkip', 'Say nothing',
       function (o) { var x = o.x, d = x.d; if (d == null) d = Math.random() < 0.55 ? 1.6 : -0.8; finish({ key: x.k, label: x.l, hint: x.h, delta: d }); },
-      function () { finish({ key: 'skip', label: 'Nothing said', delta: 0 }); }, true);
+      function () { finish({ key: 'skip', label: 'Nothing said', delta: 0 }); }, false);
   }
 
   /* ---------- post-match press ---------- */
