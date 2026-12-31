@@ -204,14 +204,21 @@
     /* ad boards: LED strips round the pitch */
     var mkBoards = function () {
       var tx = (L.tex && L.tex.mm) ? L.tex : null, c = cnv(3072, 240), g = c.getContext('2d');
-      if (tx) { g.drawImage(tx.mm, 0, 0); g.drawImage(tx.pa, 1536, 0); } else { g.scale(2, 2); g.fillStyle = '#18222f'; g.fillRect(0, 0, 1536, 120); g.fillStyle = '#f2b928'; g.font = '800 50px Arial'; g.textAlign = 'center'; g.fillText('MZANSI MANAGER', 384, 76); g.fillStyle = '#fff'; g.fillRect(768, 0, 768, 120); g.fillStyle = '#0e2a3a'; g.fillText('panar.co.za', 1152, 76); }
+      if (tx) { g.drawImage(tx.mm, 0, 0); g.drawImage(tx.pa, 1536, 0); } else { g.save(); g.scale(2, 2); g.fillStyle = '#18222f'; g.fillRect(0, 0, 1536, 120); g.fillStyle = '#f2b928'; g.font = '800 50px Arial'; g.textAlign = 'center'; g.fillText('MZANSI MANAGER', 384, 76); g.fillStyle = '#fff'; g.fillRect(768, 0, 768, 120); g.fillStyle = '#0e2a3a'; g.fillText('panar.co.za', 1152, 76); g.restore(); }
       return c;
     };
     R.boardCanvas = mkBoards(); R.boardTexSrc = L.tex || null;
     var bt = tex(R.boardCanvas, true); R.boardTex = bt;
     var bmat = new T.MeshBasicMaterial({ map: bt, color: '#e8e8e8' });
     var board = function (len, x, z, ry) { var m = bt.clone(); m.needsUpdate = true; m.wrapS = m.wrapT = T.RepeatWrapping; m.repeat.set(len / 14.8, 1); var bm2 = new T.MeshBasicMaterial({ map: m, color: '#e8e8e8' }); var mm = new T.Mesh(new T.PlaneGeometry(len, 0.95), bm2); mm.position.set(x, 0.48, -z); mm.rotation.y = ry; scene.add(mm); var bk = new T.Mesh(mm.geometry, bm2); bk.rotation.y = Math.PI; bk.position.z = -0.03; mm.add(bk); R.boardMats = (R.boardMats || []).concat(bm2); };
-    board(112, 52.5, -2.8, Math.PI); board(112, 52.5, 70.8, 0); board(74, -2.8, 34, Math.PI / 2); board(74, 107.8, 34, -Math.PI / 2);
+    board(112, 52.5, -2.8, Math.PI); board(34.5, 13.75, 70.8, 0); board(14, 52, 70.8, 0); board(35.5, 90.75, 70.8, 0);
+    [['h', 38], ['a', 66]].forEach(function (dg) {
+      var kc = (L.kit && L.kit[dg[0]] && L.kit[dg[0]].shirt) || '#c0392b', xc = dg[1];
+      var bx2 = function (w, h, d, x, y, z, m) { var b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, -z); scene.add(b); return b; };
+      bx2(12.4, 0.1, 0.55, xc, 0.46, 71.85, mat(kc, { roughness: 0.6 })); bx2(12.4, 0.5, 0.08, xc, 0.78, 72.3, mat(kc, { roughness: 0.6 }));
+      bx2(13, 2.3, 0.1, xc, 1.2, 73.3, mat('#161c27', { roughness: 0.7 })); bx2(0.1, 2.3, 1.8, xc - 6.5, 1.2, 72.3, mat('#161c27', { roughness: 0.7 })); bx2(0.1, 2.3, 1.8, xc + 6.5, 1.2, 72.3, mat('#161c27', { roughness: 0.7 }));
+      var rf = bx2(13.2, 0.1, 2.6, xc, 2.4, 72.2, new T.MeshStandardMaterial({ color: '#9fb4c8', roughness: 0.3, transparent: true, opacity: 0.45 }));
+    }); board(74, -2.8, 34, Math.PI / 2); board(74, 107.8, 34, -Math.PI / 2);
 
     /* floodlight towers */
     var glow = glowTexture(), tower = mat('#2b3342', { roughness: 0.6 });
@@ -439,6 +446,7 @@
     var tgt = null;
     if (st.sp > 0.4) tgt = Math.atan2(dx, -dz); else if (ball) tgt = Math.atan2(ball.x - o.x, -(ball.z - o.z));
     if (o.key[0] === 'l' && st.sp <= 0.4) tgt = (o.z < 34) ? Math.PI : 0;
+    if (o.pose === 'sit') tgt = (o.z > 34) ? 0 : Math.PI;
     try { var sp0 = ls && ls.sp && now < ls.sp.until ? ls.sp : null; if (sp0 && sp0.takerKey === o.key) { var gxT = sp0.side === 'h' ? 105 : 0; if (sp0.type === 'freekick' || sp0.type === 'penalty') tgt = Math.atan2(gxT - o.x, -(34 - o.z)); else if (sp0.type === 'corner') tgt = Math.atan2(gxT - o.x, -(34 - o.z)); else if (sp0.type === 'throwin') tgt = Math.atan2(0, -(o.z < 34 ? 1 : -1)) + 0; } } catch (e0) { }
     var turn = 0;
     if (tgt != null) { var d = tgt - st.hd; d = Math.atan2(Math.sin(d), Math.cos(d)); var stp = d * Math.min(1, dt * (st.sp > 0.4 ? 8 : 3.2)); st.hd += stp; turn = dt > 0 ? stp / dt : 0; }
@@ -462,6 +470,7 @@
       if (pz === 'dive') { hipA = 0.35 * i; knee = 0.5 + 0.4 * i; }
       if (pz === 'dance') { var dph = now / 170 + (i > 0 ? Math.PI : 0); hipA = 0.45 * Math.sin(dph); knee = 0.5 + 0.5 * Math.abs(Math.sin(dph)); }
       if (pz === 'flip') { hipA = 1.35; knee = 1.9; }
+      if (pz === 'sit') { hipA = 1.5; knee = 1.5; ank = 0; }
       if (pz === 'shove') { hipA = i > 0 ? 0.55 : -0.35; knee = i > 0 ? 0.35 : 0.5; }
       if (pz === 'despair') { hipA = i > 0 ? 1.5 : -0.1; knee = i > 0 ? 1.5 : 2.5; }
       legs.push({ h: hipA, k: knee, a: ank });
@@ -482,6 +491,7 @@
       if (pz === 'hug') { sw = 1.55 + 0.05 * Math.sin(now / 130 + k), el = 1.0; sd = i * -0.5; }
       if (pz === 'clap') { sw = 1.25 + 0.06 * Math.sin(now / 95 + F.vr * 6); el = 1.3; sd = i * (-0.04 + 0.13 * Math.abs(Math.sin(now / 100 + F.vr * 6))); }
       if (pz === 'dance') { sw = 2.5 + Math.sin(now / 170 + k * Math.PI) * 0.7; el = 0.5; sd = i * 0.45; }
+      if (pz === 'sit') { sw = 0.5; el = 0.7; sd = i * 0.18; }
       if (pz === 'shush') { if (i > 0) { sw = 2.5; el = 2.25; sd = -0.08; } else { sw = 1.05; el = 1.9; sd = -0.1; } }
       if (pz === 'badge') { if (i > 0) { sw = 1.15; el = 2.45; sd = -0.18; } else { sw = 3.0; el = 0.2; sd = 0.35; } }
       if (pz === 'flip') { sw = 3.0; el = 0.3; sd = i * 0.3; }
@@ -508,6 +518,7 @@
     if (pz === 'stip') { jump = 0.78 * Math.sin(Math.min(1, st.t) * 2.6); lean = -0.28; rollZ = -dz2 * 0.35 * Math.min(1, st.t); }
     if (pz === 'spunch') { jump = 0.5 * Math.sin(Math.min(1, st.t) * 2.6); lean = -0.12; }
     if (pz === 'dance') { jump = Math.abs(Math.sin(now / 170)) * 0.1; twist = Math.sin(now / 340) * 0.6; lean = -0.05; }
+    if (pz === 'sit') { lean = 0.06; }
     if (pz === 'clap') { lean = 0.08; }
     if (pz === 'hug') { lean = 0.22; jump = Math.abs(Math.sin(now / 210 + st.bx)) * 0.1; }
     if (pz === 'shush' || pz === 'badge') { lean = -0.05; }
@@ -528,7 +539,7 @@
     C.lean += ((lean + accL * (pz ? 0 : 1)) - C.lean) * kslow; C.twist += (twist - C.twist) * kb; C.pitch += (pitchBody - C.pitch) * kslow * 1.4; C.roll += ((rollZ + tiltZ) - C.roll) * kslow * 1.2; C.lift += (hipLift - C.lift) * kslow * 1.4; C.jump += (jump - C.jump) * (1 - Math.exp(-dt * 22)); if (pz === 'flip') { C.pitch = pitchBody; C.jump = jump; }
     /* foot contact: lowest foot decides the hip height */
     var low = 1e9; C.legs.forEach(function (l) { var y = -(0.46 * Math.cos(l.h) + 0.46 * Math.cos(l.h - l.k)) - 0.06; if (y < low) low = y; });
-    var hipY = (pz === 'slide' || pz === 'kneel' || pz === 'despair' || pz === 'down') ? 0.92 + C.lift : (-low) + C.jump + (run ? Math.abs(Math.cos(ph)) * 0.03 * v : 0) + (1 - v) * Math.sin(now / 820 + F.vr * 6) * 0.004;
+    var hipY = pz === 'sit' ? 0.58 : (pz === 'slide' || pz === 'kneel' || pz === 'despair' || pz === 'down') ? 0.92 + C.lift : (-low) + C.jump + (run ? Math.abs(Math.cos(ph)) * 0.03 * v : 0) + (1 - v) * Math.sin(now / 820 + F.vr * 6) * 0.004;
     F.root.position.y = 0; F.hip.position.y = hipY;
     F.hip.position.x = Math.sin(ph) * 0.022 * v;
     F.g.position.set(o.x, 0, -o.z); F.g.rotation.set(0, yaw, 0);

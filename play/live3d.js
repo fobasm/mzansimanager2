@@ -3,9 +3,10 @@ const L3CREW = { bb: [[16, -2.0], [89, -2.0], [16, 70.0], [89, 70.0], [-1.9, 14]
 function l3crew(ls, L, fixed, bx, bz, now) {
   const kitB = { shirt: '#ff7a1a', shorts: '#15181e', sock: '#15181e' }, kitC = { shirt: '#232a36', shorts: '#14171c', sock: '#14171c' }, sk = ['#6a4028', '#d3a37a', '#4a2c17', '#96683f', '#e6c29e', '#573320'];
   L3CREW.bb.forEach((p, i) => { const hx = p[0], gx = (p[0] < 0 || p[0] > 105) ? p[0] : l3cl(bx, p[0] - 9, p[0] + 9); fixed.push({ key: 'bb' + i, x: gx, z: p[1], kit: kitB, skin: sk[i % sk.length], hair: '#15110d', hairStyle: 'buzz', hs: 0.78, alpha: 1, role: 'bb' }); });
-  try { const K = L.kit; ['h', 'a'].forEach((sd, si) => { const kt = K[sd], x0 = si ? 60 : 28, spec = [['co', kt.shirt, '#14171c'], ['co', kt.shirt, '#14171c'], ['md', '#f2f2f4', '#14171c'], ['md', '#f2f2f4', '#14171c'], ['bn', kt.shirt, kt.shorts], ['bn', kt.shirt, kt.shorts], ['bn', kt.shirt, kt.shorts]];
-    spec.forEach((q, k) => { fixed.push({ key: 'bs' + sd + k, x: x0 + k * 1.7 + (q[0] === 'bn' ? 1.4 : 0), z: 70.15, kit: { shirt: q[1], shorts: q[2], sock: q[0] === 'bn' ? kt.shirt : '#14171c', sleeve: q[1] }, skin: ['#6a4028', '#d3a37a', '#4a2c17', '#96683f', '#573320'][(k + si * 2) % 5], hair: '#15110d', hairStyle: k % 3 ? 'buzz' : 'fade', hs: 1, alpha: 1, role: 'bench', boot: '#0b0b0e' }); });
-    if (ls.half === 2 || ls.minute >= 46) for (let w = 0; w < 2 + si; w++) { const ph = now / 2300 + w * 1.7 + si, cx = x0 + 9, mv = Math.cos(ph) > 0; fixed.push({ key: 'wu' + sd + w, x: cx + Math.sin(ph) * 8, z: 69.4 + w * 0.0, kit: { shirt: '#f2c500', shorts: kt.shorts, sock: kt.shirt, sleeve: '#f2c500' }, skin: ['#6a4028', '#4a2c17', '#96683f'][w % 3], hair: '#15110d', hairStyle: 'buzz', hs: 1, alpha: 1, role: 'wu', boot: '#0b0b0e', hd: Math.cos(ph) > 0 ? 0 : Math.PI, spd: 0.07, phase: now * 0.016 }); } }); } catch (e) { }
+  try { const K = L.kit, wuOn = ls.half === 2 || ls.minute >= 46; ['h', 'a'].forEach((sd, si) => { const kt = K[sd], xc = si ? 66 : 38, spec = ['co', 'co', 'bn', 'bn', 'bn', 'bn', 'bn', 'md', 'md'], skins = ['#6a4028', '#d3a37a', '#4a2c17', '#96683f', '#573320', '#8a5a3a', '#b98558', '#3b2314', '#a8744a'];
+    spec.forEach((q, k) => { if (wuOn && (k === 3 || k === 4)) return; const kit = q === 'md' ? { shirt: '#f2f2f4', shorts: '#14171c', sock: '#14171c', sleeve: '#f2f2f4' } : q === 'co' ? { shirt: kt.shirt, shorts: '#14171c', sock: '#14171c', sleeve: kt.shirt } : { shirt: '#2b303a', shorts: kt.shorts, sock: kt.shirt, sleeve: '#2b303a' };
+      fixed.push({ key: 'bs' + sd + k, x: xc - 5 + k * 1.25, z: 71.9, kit, skin: skins[(k + si * 3) % skins.length], hair: '#15110d', hairStyle: k % 3 ? 'buzz' : 'fade', hs: 1, alpha: 1, role: 'bench', pose: 'sit', boot: '#0b0b0e' }); });
+    if (wuOn) for (let w = 0; w < 2; w++) { const ph = now / 2300 + w * 1.9 + si * 0.7, cx = xc - (si ? 14 : 14); fixed.push({ key: 'wu' + sd + w, x: (si ? xc + 12 : xc - 12) + Math.sin(ph) * 7, z: 69.5 - w * 0.0, kit: { shirt: '#f2c500', shorts: kt.shorts, sock: kt.shirt, sleeve: '#f2c500' }, skin: ['#6a4028', '#4a2c17'][w % 2], hair: '#15110d', hairStyle: 'buzz', hs: 1, alpha: 1, role: 'wu', boot: '#0b0b0e', spd: 0.07, phase: now * 0.016 }); } }); } catch (e) { }
   fixed.push({ key: 'f4', x: 55.5, z: -2.2, kit: { shirt: '#111418', shorts: '#111418', sock: '#111418' }, skin: '#7a4d2f', hair: '#15110d', hairStyle: 'buzz', hs: 1.02, alpha: 1, role: 'f4', pose: (ls.board4 && now < ls.board4.until) ? 'cheer' : '' });
   L3CREW.cm.forEach((p, i) => { const cx = p[0] < 0 || p[0] > 105 ? p[0] : l3cl(bx, p[0] - 14, p[0] + 14); fixed.push({ key: 'cm' + i, x: cx, z: p[1] + (p[1] > 34 ? 0.9 : p[1] < 34 && p[0] < 0 ? -0.9 : 0.9), kit: kitC, skin: sk[(i * 2 + 1) % sk.length], hair: '#1d1713', hairStyle: 'fade', hs: 1, alpha: 1, role: 'cm' }); });
 }
@@ -524,10 +525,9 @@ function r3added(c, ls, W, H, now) {
   const base = ls.half === 1 ? 45 : 92, sh = ls._addSh || (ls._addSh = {});
   if (ls.minute >= base && !sh[ls.half]) { let n = 0; try { n = stopExtra(ls); } catch (e) { } sh[ls.half] = { t0: now, n: Math.max(1, n | 0) }; }
   const a = sh[ls.half]; if (!a) return; const el = now - a.t0, dur = 5200; if (el > dur) return;
-  const al = el < 300 ? el / 300 : el > dur - 400 ? (dur - el) / 400 : 1, u = H / 390, w = 170 * u, h = 62 * u, x = W / 2 - w / 2, y = H * 0.16 + (1 - Math.min(1, el / 300)) * -30 * u;
-  c.save(); c.globalAlpha = al; c.fillStyle = 'rgba(8,12,22,.94)'; c.fillRect(x, y, w, h); c.fillStyle = '#f5c518'; c.fillRect(x, y, w, 4 * u);
-  c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#ffffff'; c.font = '800 ' + Math.round(11 * u) + 'px system-ui, sans-serif'; c.fillText('ADDED TIME', x + w / 2, y + 20 * u);
-  c.fillStyle = '#f5c518'; c.font = '900 ' + Math.round(30 * u) + 'px system-ui, sans-serif'; c.fillText('+' + a.n, x + w / 2, y + 52 * u); c.restore();
+  const al = el < 300 ? el / 300 : el > dur - 400 ? (dur - el) / 400 : 1, u = Math.max(0.8, H / 390), w = 86 * u, h = 17 * u, x = W / 2 - w / 2, y = H * 0.178;
+  c.save(); c.globalAlpha = al * 0.95; c.fillStyle = 'rgba(8,12,22,.9)'; c.fillRect(x, y, w, h); c.fillStyle = '#f5c518'; c.fillRect(x, y, 2.5 * u, h);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff'; c.font = '800 ' + Math.round(9.5 * u) + 'px system-ui, sans-serif'; c.fillText('+' + a.n + ' MIN ADDED', x + w / 2 + 1.5 * u, y + h / 2 + 0.5 * u); c.restore();
 }
 function r3fact(c, ls, W, H, now) {
   l3factTick(ls, now); const f = ls.fact; if (!f) return; const el = now - f.t0, dur = 6000; if (el > dur) return;
@@ -747,7 +747,7 @@ function l3refcard(c, ls, W, H, al, el, title, sub, kind, nm) {
   c.restore(); return true;
 }
 function l3evt(c, W, H, al, el, title, sub, col, kind) {
-  try { (window.MM_VER = window.MM_VER || {}).l3 = 'u'; const R0 = ((window.MM_DBG = window.MM_DBG || {}).ref = (window.MM_DBG.ref || { shown: 0, fallback: 0, err: [], set: '' })); R0.calls = (R0.calls || 0) + 1; R0.last = String(title).slice(0, 14); } catch (e) { }
+  try { (window.MM_VER = window.MM_VER || {}).l3 = 'v'; const R0 = ((window.MM_DBG = window.MM_DBG || {}).ref = (window.MM_DBG.ref || { shown: 0, fallback: 0, err: [], set: '' })); R0.calls = (R0.calls || 0) + 1; R0.last = String(title).slice(0, 14); } catch (e) { }
   { const nm = l3refName(title, kind); if (nm) { l3refcard(c, L3REF.ls, W, H, al, el, title, sub, kind, nm); return; } }
   return; /* no old drawn card: if there is no referee tile, show nothing */
   kind = (kind === 'ref') ? 'inj' : kind;
@@ -1213,10 +1213,10 @@ function r3comm(c, ls, W, H, now) {
   else if (m && Q.length && Q[0].prio >= 2 && Q[0].at <= now && now - m.t0 > 1300 && m.prio !== 2) { const q = Q.shift(); ls._cmPrev = m; ls._cm = m = { who: q.who, t: q.t, t0: now, dur: Math.max(2400, 1200 + q.t.length * 52) / spd, prio: 2 }; ls._cmLastAt = now; }
   if (!m || ls.ft && now - m.t0 > m.dur) { const p0 = ls._cmPrev; if (!m && p0 && now - (p0.t0 + p0.dur) < 500) m = Object.assign({}, p0, { fading: 1 }); else return; }
   const el = now - m.t0, fade = m.fading ? Math.max(0, 1 - (now - (m.t0 + m.dur)) / 500) : 1, al = Math.min(1, el / 220) * fade, V = L3VOICE[m.who] || L3VOICE.p, u = Math.max(0.7, H / 390);
-  const fs = Math.round(14.5 * u), nfs = Math.round(8.2 * u), shown = m.fading ? m.t.length : Math.min(m.t.length, Math.floor(el / 22));
+  const fs = Math.round(11.2 * u), nfs = Math.round(7 * u), shown = m.fading ? m.t.length : Math.min(m.t.length, Math.floor(el / 22));
   c.save(); c.globalAlpha = al; c.font = '700 ' + fs + 'px system-ui, sans-serif'; c.textBaseline = 'alphabetic';
-  const mw = Math.min(W * 0.5, 620 * u), av = fs * 2.5, lines = l3wrapTxt(c, m.t, mw - av - 30 * u, 2); let rem = shown; const tl = lines.map(ln => { const t = ln.slice(0, Math.max(0, rem)); rem -= ln.length + 1; return t; });
-  const bh = Math.max(av + 12 * u, (lines.length * fs * 1.25) + nfs * 2.6 + 14 * u), tw = mw, x = W / 2 - tw / 2, y = H - bh - 12 * u;
+  const mw = Math.min(W * 0.4, 470 * u), av = fs * 2.3, lines = l3wrapTxt(c, m.t, mw - av - 30 * u, 2); let rem = shown; const tl = lines.map(ln => { const t = ln.slice(0, Math.max(0, rem)); rem -= ln.length + 1; return t; });
+  const bh = Math.max(av + 10 * u, (lines.length * fs * 1.25) + nfs * 2.6 + 12 * u), tw = mw, x = W / 2 - tw / 2, y = H - bh - 8 * u;
   const p0 = ls._cmPrev; if (p0 && p0 !== m && !m.fading && el < 2600) { c.globalAlpha = al * 0.5 * (1 - el / 2600); c.font = '600 ' + Math.round(10.5 * u) + 'px system-ui, sans-serif'; c.fillStyle = '#d7deea'; c.textAlign = 'left'; c.fillText(p0.t.length > 70 ? p0.t.slice(0, 68) + '…' : p0.t, x + av + 22 * u, y - 7 * u); c.globalAlpha = al; }
   const g = c.createLinearGradient(x, y, x + tw, y); g.addColorStop(0, 'rgba(8,12,22,.94)'); g.addColorStop(1, 'rgba(14,20,34,.82)');
   l3rr(c, x, y, tw, bh, 12 * u); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1; c.stroke();
