@@ -497,6 +497,7 @@ function l3factFor(ls) {
       if (mxFee > 0 && p.fee === mxFee && i > 0) add(4, 'RECORD SIGNING', p.name + ' is the most expensive signing in the club\u2019s squad.');
       if (p.joinedSeason != null && p.joinedSeason >= G.season && p.fee > 0) add(2, 'NEW SIGNING', p.name + ' joined the club this season.');
       if (T.captainId === p.id) add(1, 'CAPTAIN', p.name + ' leads ' + T.n + ' as captain.');
+      try { l3factMore(ls, p, i, sd, T, add, mxG); } catch (e) { }
     }); });
   /* facts drawn from who is on the pitch right now, so there is always something meaningful to show */
   try {
@@ -506,19 +507,64 @@ function l3factFor(ls) {
     if (young && young.p.age <= 20) out.push({ w: 3, pid: young.p.id, side: young.sd, l1: 'YOUNGEST ON THE PITCH', tx: young.p.name + ' is only ' + young.p.age + ' years old.' });
     if (old && old.p.age >= 33) out.push({ w: 2, pid: old.p.id, side: old.sd, l1: 'OLDEST ON THE PITCH', tx: old.p.name + ' is the oldest player on the pitch at ' + old.p.age + '.' });
   } catch (e) { }
+  l3factTeam(ls).forEach(f => out.push(f));
+  const seen = (window.__mmFactSeen = window.__mmFactSeen || {});
+  out.forEach(f => { f.w = f.w / (1 + 2.5 * (seen[f.pid + '|' + f.l1] || 0)); });
   out.forEach(f => { if (f.l1 === 'HOMEGROWN' || f.l1 === 'CONTRACT' || f.l1 === 'EVER-PRESENT' || f.l1 === 'CAPTAIN') f.w = Math.max(0.4, f.w * 0.4); else if (/TOP SCORER|IN FORM|WORLD CLASS|STAR PLAYER|CREATOR|WALL|ONE TO WATCH|RISING STAR/.test(f.l1)) f.w *= 2.5; });
+  return out;
+}
+
+/* ===== many more fact types, each with several wordings, so matches rarely repeat themselves ===== */
+function l3V(a) { return a[Math.floor(Math.random() * a.length)]; }
+function l3factMore(ls, p, i, sd, T, add, mxG) {
+  const cx = ls.ctx, nm = p.name, ln = p.last || p.name, opp = G.teams[sd === 'h' ? cx.a : cx.h], nn = (() => { try { return natName(p.nat); } catch (e) { return ''; } })();
+  const g = p.goals || 0, a = p.assists || 0, ap = p.apps || 0, isGK = i === 0, att = /^(ST|CF|LW|RW|SS|LF|RF)$/.test(p.pos), mid = /M$|^CM|^AM|^DM/.test(p.pos), def = /^(CB|LB|RB|LWB|RWB|SW)$/.test(p.pos);
+  if (g >= 1 && ap >= 4 && g / ap >= 0.6) add(3, 'GOAL MACHINE', l3V([`${nm} is averaging ${(g / ap).toFixed(2)} goals per game this season.`, `${ln} scores almost every time he plays: ${g} goals in ${ap} matches.`, `${g} goals from ${ap} appearances. ${nm} is in a rich vein of form.`]));
+  if (att && g >= 4 && g < mxG) add(2, 'DANGER MAN', l3V([`${nm} has ${g} goals this season and is always a threat.`, `Defenders hate facing ${ln}, who has ${g} goals this season.`]));
+  if ((def || isGK) && g >= 2) add(3, 'UNLIKELY SCORER', `${nm} is not a forward, yet already has ${g} goals this season.`);
+  if (mid && a >= 3) add(2, 'ENGINE ROOM', l3V([`${nm} runs the midfield and has ${a} assists this season.`, `${ln} pulls the strings: ${a} assists so far.`]));
+  if (a >= 3 && g >= 3) add(3, 'ALL ROUND THREAT', `${nm} has ${g} goals and ${a} assists this season.`);
+  if ((g + a) >= 10) add(4, 'DIRECT INVOLVEMENT', `${nm} has been directly involved in ${g + a} goals this season.`);
+  if (isGK && p.cs >= 2) add(2, 'SAFE HANDS', l3V([`${nm} has ${p.cs} clean sheets this season.`, `Few get past ${ln}. ${p.cs} clean sheets already.`]));
+  if (isGK && p.rating >= 78) add(3, 'ELITE KEEPER', `${nm} is among the best goalkeepers you will see in this league.`);
+  if (p.caps >= 1) add(2, 'INTERNATIONAL', l3V([`${nm} has ${p.caps} cap${p.caps === 1 ? '' : 's'} for ${nn}.`, `${ln} wears the ${nn} shirt for his country, with ${p.caps} cap${p.caps === 1 ? '' : 's'}.`]));
+  if (p.caps >= 30) add(3, 'NATIONAL HERO', `${nm} is a national team regular with ${p.caps} caps for ${nn}.`);
+  if (p.pot - p.rating >= 10 && p.age <= 23) add(3, 'ROOM TO GROW', l3V([`${nm} is ${p.rating} now but could reach ${p.pot}.`, `Scouts believe ${ln} can still improve a lot: potential ${p.pot}.`]));
+  if (p.age >= 30 && p.rating >= 80) add(3, 'STILL GOT IT', l3V([`${nm} is ${p.age} and still rated ${p.rating}.`, `Age has not slowed ${ln}. Still ${p.rating} at ${p.age}.`]));
+  if (p.age <= 18) add(4, 'TEENAGER', l3V([`${nm} is just ${p.age} years old and already playing at this level.`, `Only ${p.age}. ${ln} is playing with the grown-ups.`]));
+  if (p.age >= 20 && p.age <= 24 && p.rating >= 80) add(3, 'YOUNG STAR', `${nm} is already rated ${p.rating} at only ${p.age}.`);
+  if (p.value >= 2e6 && p.value < 5e6) add(1.5, 'WORTH WATCHING', `${nm} is valued at ${typeof money === 'function' ? money(p.value) : ''} on the transfer market.`);
+  if (p.wage >= 0 && p.rating >= 82) add(1.5, 'BIG EARNER', `${nm} is one of the best paid players in the league.`);
+  if (p.cApps >= 150 && p.cApps < 400) add(1.5, 'EXPERIENCED', `${nm} has ${p.cApps} career appearances behind him.`);
+  if (p.cG >= 40 && p.cG < 100) add(2, 'CAREER GOALS', `${nm} has ${p.cG} career goals.`);
+  if (p.cA >= 40) add(2, 'CAREER ASSISTS', `${nm} has set up ${p.cA} goals in his career.`);
+  if (p.loan) add(2, 'ON LOAN', `${nm} is on loan here and wants to make a point.`);
+  if (p.form != null && p.form >= 75) add(3, 'HOT FORM', l3V([`${nm} comes into this match in great form.`, `${ln} is playing the best football of his season right now.`]));
+  if (p.form != null && p.form <= 35 && p.rating >= 70) add(2, 'LOOKING FOR FORM', `${nm} has been short of his best lately and needs a big game.`);
+  if (p.fee >= 1e6 && !(p.joinedSeason != null && p.joinedSeason >= G.season)) add(2, 'BIG SIGNING', `${nm} cost ${typeof money === 'function' ? money(p.fee) : ''} to sign.`);
+  if (p.rating >= 75 && opp && p.rating > 0) { const oBest = Math.max.apply(null, (sd === 'h' ? cx.xiA : cx.xiH).map(q => q ? q.rating : 0)); if (p.rating >= oBest && i > 0) add(2, 'THE DIFFERENCE', `${nm} is the best player ${T.s} have out there today.`); }
+}
+function l3factTeam(ls) {
+  const cx = ls.ctx, out = [], H = G.teams[cx.h], A = G.teams[cx.a];
+  try {
+    const avg = xs => xs.reduce((q, p) => q + (p ? p.rating : 60), 0) / Math.max(1, xs.length), ah = avg(cx.xiH), aa = avg(cx.xiA), hp = typeof posOfTeam === 'function' ? posOfTeam(G, cx.h) : null, ap = typeof posOfTeam === 'function' ? posOfTeam(G, cx.a) : null;
+    const top = (sd, l1, tx) => { const xi = sd === 'h' ? cx.xiH : cx.xiA; const p = xi.filter(Boolean).slice().sort((x, y) => y.rating - x.rating)[0]; if (p) out.push({ w: 2, pid: p.id, side: sd, l1, tx }); };
+    if (hp && ap) { top('h', 'LEAGUE TABLE', `${H.n} are ${hp}${['st', 'nd', 'rd'][hp - 1] || 'th'} in the table, ${A.n} are ${ap}${['st', 'nd', 'rd'][ap - 1] || 'th'}.`); if (Math.abs(hp - ap) >= 8) top(hp < ap ? 'h' : 'a', 'BIG GAP', `${Math.abs(hp - ap)} places separate these two sides in the table.`); }
+    if (ah - aa >= 3) top('h', 'STRONGER SIDE', `${H.n}'s starting eleven averages ${ah.toFixed(1)}, against ${aa.toFixed(1)} for ${A.n}.`); else if (aa - ah >= 3) top('a', 'STRONGER SIDE', `${A.n}'s starting eleven averages ${aa.toFixed(1)}, against ${ah.toFixed(1)} for ${H.n}.`); else top(ah >= aa ? 'h' : 'a', 'EVENLY MATCHED', `The two starting elevens are separated by just ${Math.abs(ah - aa).toFixed(1)} rating points.`);
+    ['h', 'a'].forEach(sd => { const xi = (sd === 'h' ? cx.xiH : cx.xiA).filter(Boolean), nat = {}; xi.forEach(q => { nat[q.nat] = (nat[q.nat] || 0) + 1; }); const k = Object.keys(nat).sort((x, y) => nat[y] - nat[x]); if (k.length >= 4) { const fo = xi.filter(q => q.nat !== (typeof HOME_NAT !== 'undefined' ? HOME_NAT : 'ZA')).length; if (fo >= 3) { const q = xi.find(z => z.nat !== (typeof HOME_NAT !== 'undefined' ? HOME_NAT : 'ZA')); if (q) out.push({ w: 2, pid: q.id, side: sd, l1: 'INTERNATIONAL SQUAD', tx: `${G.teams[sd === 'h' ? cx.h : cx.a].n} start with ${k.length} nationalities in the side today.` }); } } const yg = xi.reduce((q, z) => q + z.age, 0) / xi.length; if (yg <= 23.5) { const q = xi[Math.floor(Math.random() * xi.length)]; out.push({ w: 2.5, pid: q.id, side: sd, l1: 'YOUNG TEAM', tx: `${G.teams[sd === 'h' ? cx.h : cx.a].n}'s side averages just ${yg.toFixed(1)} years old.` }); } else if (yg >= 29.5) { const q = xi[Math.floor(Math.random() * xi.length)]; out.push({ w: 2, pid: q.id, side: sd, l1: 'VETERAN SIDE', tx: `${G.teams[sd === 'h' ? cx.h : cx.a].n} field an experienced side, averaging ${yg.toFixed(1)} years.` }); } });
+  } catch (e) { }
   return out;
 }
 function l3factTick(ls, now) {
   try {
     if (!l3on() || !ls.started || ls.ft) return;
-    if (!ls._fq) { ls._fq = [5, 17, 30, 40, 54, 66, 78].map(m => m + Math.floor(Math.random() * 4)); ls._fUsed = {}; }
+    if (!ls._fq) { ls._fq = [5, 15, 25, 35, 46, 56, 66, 75, 84].map(m => m + Math.floor(Math.random() * 4)); ls._fUsed = {}; }
     if (ls.fact && now - ls.fact.t0 > 6200) ls.fact = null;
     if (ls.fact || !ls._fq.length || ls.minute < ls._fq[0]) return;
     if (ls.replay || ls.subFreeze || ls.redFreeze || (ls.sp && now < ls.sp.until + 400 && ls.sp.type !== 'throwin') || (ls.flash && now - ls.flash.t0 < 4200) || (ls.goalAt && now - ls.goalAt < 6000)) return;
     const c = l3factFor(ls).filter(f => !ls._fUsed[f.pid]); if (!c.length) { ls._fq.shift(); return; }
     let tot = 0; c.forEach(f => tot += f.w); let rr = Math.random() * tot, pick = c[0]; for (const f of c) { rr -= f.w; if (rr <= 0) { pick = f; break; } }
-    ls._fUsed[pick.pid] = 1; ls._fq.shift(); ls.fact = { t0: now, pid: pick.pid, side: pick.side, l1: pick.l1, tx: pick.tx };
+    ls._fUsed[pick.pid] = 1; try { const sn = (window.__mmFactSeen = window.__mmFactSeen || {}), kk = pick.pid + '|' + pick.l1; sn[kk] = (sn[kk] || 0) + 1; if (Object.keys(sn).length > 4000) window.__mmFactSeen = {}; } catch (e) { } ls._fq.shift(); ls.fact = { t0: now, pid: pick.pid, side: pick.side, l1: pick.l1, tx: pick.tx };
   } catch (e) { }
 }
 
@@ -786,7 +832,7 @@ function l3refcard(c, ls, W, H, al, el, title, sub, kind, nm) {
   c.restore(); return true;
 }
 function l3evt(c, W, H, al, el, title, sub, col, kind) {
-  try { (window.MM_VER = window.MM_VER || {}).l3 = 'x'; const R0 = ((window.MM_DBG = window.MM_DBG || {}).ref = (window.MM_DBG.ref || { shown: 0, fallback: 0, err: [], set: '' })); R0.calls = (R0.calls || 0) + 1; R0.last = String(title).slice(0, 14); } catch (e) { }
+  try { (window.MM_VER = window.MM_VER || {}).l3 = 'y'; const R0 = ((window.MM_DBG = window.MM_DBG || {}).ref = (window.MM_DBG.ref || { shown: 0, fallback: 0, err: [], set: '' })); R0.calls = (R0.calls || 0) + 1; R0.last = String(title).slice(0, 14); } catch (e) { }
   { const nm = l3refName(title, kind); if (nm) { l3refcard(c, L3REF.ls, W, H, al, el, title, sub, kind, nm); return; } }
   return; /* no old drawn card: if there is no referee tile, show nothing */
   kind = (kind === 'ref') ? 'inj' : kind;
