@@ -88,7 +88,7 @@
     var n = singNode; singNode = null; if (!n) return; 
     try { var t = n.c.currentTime; n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value, t); n.g.gain.linearRampToValueAtTime(0.0001, t + (fade || 1.2)); n.s.stop(t + (fade || 1.2) + 0.1); } catch (e) { }
   }
-  window.MM_VER = window.MM_VER || {}; window.MM_VER.sfx = 'v';
+  window.MM_VER = window.MM_VER || {}; window.MM_VER.sfx = 'x';
   var musicHeld = false;
   function musicDuck() {
     try {

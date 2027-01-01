@@ -4830,11 +4830,13 @@ bthDates = function (g) {
   function careerEdit(tt) {
     const t = (tt && tt.squad) ? tt : me(); if (!t || (G.jobless && !tt)) return;
     const orig = t.ck ? t.ck.split('|') : [t.n, t.s];
-    openTeamEditor(t, { title: 'Edit ' + t.n, origN: orig[0], origS: orig[1], canReset: !!(t.ck || t.cr || t.cimg), note: 'Only changes this career. Your other saves and new careers are not affected.',
+    openTeamEditor(t, { title: 'Edit ' + t.n, origN: orig[0], origS: orig[1], canReset: !!(t.ck || t.cr || t.cimg), note: 'Saved in this career and in this browser, so new careers will use it too. Your other saves are not changed.',
       onSave: e => {
         if (!t.ck) t.ck = orig[0] + '|' + orig[1];
         if (e) { t.n = e.n; t.s = e.s; delete t.cr; delete t.cimg; if (e.cr) t.cr = e.cr; if (e.cimg) t.cimg = e.cimg; }
         else { const [on, os] = t.ck.split('|'); t.n = on; t.s = os; delete t.cr; delete t.cimg; delete t.ck; }
+        try { const cc0 = (typeof clubCC === 'function' && t.id != null && clubCC(G, t.id)) || t.cc || G.cc || CUR_CC, k0 = cc0 + '|' + (t.ck ? t.ck : orig[0] + '|' + orig[1]), all0 = Object.assign({}, teLoad());
+          if (e) { all0[k0] = e; teSave(all0); } else { const kk = cc0 + '|' + orig[0] + '|' + orig[1]; if (all0[kk]) { delete all0[kk]; teSave(all0); } } } catch (e3) { }
         save(); render(); toast(e ? 'Club updated.' : 'Club reset to the original.');
       } });
   }

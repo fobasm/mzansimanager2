@@ -258,8 +258,9 @@ function pushFoulTick(foulerName, victimName, min) {
   t.insertBefore(row, t.firstChild);
 }
 function triggerSetPiece(ls, type, forceSide, at, foulerName, victimName) {
-  if (type === 'throwin') { const hf = ls.half || 1, cap = (ls._tiCap = ls._tiCap || {}), cnt = (ls._tiN = ls._tiN || {}); if (cap[hf] == null) cap[hf] = 2 + Math.floor(Math.random() * 3); if ((cnt[hf] || 0) >= cap[hf]) return; cnt[hf] = (cnt[hf] || 0) + 1; }
+  if (type === 'throwin') { const hf = ls.half || 1, cap = (ls._tiCap = ls._tiCap || {}), cnt = (ls._tiN = ls._tiN || {}); if (cap[hf] == null) cap[hf] = 2 + Math.floor(Math.random() * 2); if ((cnt[hf] || 0) >= cap[hf]) return; cnt[hf] = (cnt[hf] || 0) + 1; }
   const side = forceSide || (Math.random() < 0.5 ? 'h' : 'a');
+  if (!(ls._spLabel && /^Offside/.test(ls._spLabel))) { ls.spCnt = ls.spCnt || {}; ls.spCnt[side + type] = (ls.spCnt[side + type] || 0) + 1; }
   const name = side === 'h' ? G.teams[ls.ctx.h].s : G.teams[ls.ctx.a].s;
   let label, by, bx, hold = 2000, miss = null, gEv = null;
 if (foulerName && victimName && (type === 'freekick' || type === 'penalty')) {
@@ -353,6 +354,7 @@ function liveTick() {
   const ls = liveState;
   if (!ls || ls.paused) return;
   if (ls.replay || ls.subFreeze || ls.redFreeze) { ls.timer = setTimeout(liveTick, 120); return; }
+  if (l3on() && typeof l3gkCheck === 'function') { let gk = false; try { gk = l3gkCheck(ls); } catch (x) { console.error(x); } if (gk) return; }
   if (ls.bs && ls.bs.script && !ls.bs.script.done && ls.bs.script.go !== false && (!l3on() || ls.bs.script.e.min < ls.minute)) {
     const now0 = performance.now();
     if (ls.bs.simT < ls.bs.script.dl) { ls.timer = setTimeout(liveTick, 100); return; }
@@ -547,7 +549,7 @@ function skipLive() {
         el.style.left = q.x + '%'; el.style.top = q.y + '%';
       });
     };
-    ls._rdt = Math.min(0.06, Math.max(0, (now - (ls._rdT || now)) / 1000)); ls._rdT = now; ls._redOn = false;
+    ls._rdt = Math.min(0.11, Math.max(0, (now - (ls._rdT || now)) / 1000)); ls._rdT = now; ls._redOn = false;
     drawSide(coordsH, 'h', false);
     drawSide(coordsA, 'a', true);     ls.redFreeze = !!(ls._redOn && l3on() && ls.started && !ls.ft);     try { if (l3on()) l3sep(ls); } catch (x) { }     live3dFrame(ls, now);
   } catch (err) {
