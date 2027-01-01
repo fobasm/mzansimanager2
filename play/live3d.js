@@ -496,6 +496,8 @@ function l3factFor(ls) {
       if (p.cApps >= 400) add(2, 'VETERAN', p.name + ' is playing his ' + p.cApps + 'th career match.');
       if (mxFee > 0 && p.fee === mxFee && i > 0) add(4, 'RECORD SIGNING', p.name + ' is the most expensive signing in the club\u2019s squad.');
       if (p.joinedSeason != null && p.joinedSeason >= G.season && p.fee > 0) add(2, 'NEW SIGNING', p.name + ' joined the club this season.');
+      try { const cl = p.clubs || []; if (cl.length > 1 && p.joinedSeason != null && p.joinedSeason >= G.season - 1) { const pv = teamById(G, cl[cl.length - 2].id); if (pv && pv.n && pv.id !== T.id) add(3, 'RECENT ARRIVAL', l3V([p.name + ' recently joined ' + T.n + ' from ' + pv.n + '.', 'Not long ago ' + p.name + ' moved here from ' + pv.n + '.'])); } } catch (e) { }
+      if (p.age <= 24 && p.pot >= 80 && p.pot - p.rating >= 4) add(3, 'ONE DAY', l3V([p.name + ' is tipped to be one of the best one day.', 'Many believe ' + p.name + ' will be among the best in the world one day.']));
       if (T.captainId === p.id) add(1, 'CAPTAIN', p.name + ' leads ' + T.n + ' as captain.');
       try { l3factMore(ls, p, i, sd, T, add, mxG); } catch (e) { }
     }); });
@@ -558,13 +560,13 @@ function l3factTeam(ls) {
 function l3factTick(ls, now) {
   try {
     if (!l3on() || !ls.started || ls.ft) return;
-    if (!ls._fq) { ls._fq = [5, 15, 25, 35, 46, 56, 66, 75, 84].map(m => m + Math.floor(Math.random() * 4)); ls._fUsed = {}; }
+    if (!ls._fqm) { ls._fqm = [5, 15, 25, 35, 46, 56, 66, 75, 84].map(m => m + Math.floor(Math.random() * 4)); ls._fUsed = {}; }
     if (ls.fact && now - ls.fact.t0 > 6200) ls.fact = null;
-    if (ls.fact || !ls._fq.length || ls.minute < ls._fq[0]) return;
+    if (ls.fact || !ls._fqm.length || ls.minute < ls._fqm[0]) return;
     if (ls.replay || ls.subFreeze || ls.redFreeze || (ls.sp && now < ls.sp.until + 400 && ls.sp.type !== 'throwin') || (ls.flash && now - ls.flash.t0 < 4200) || (ls.goalAt && now - ls.goalAt < 6000)) return;
-    const c = l3factFor(ls).filter(f => !ls._fUsed[f.pid]); if (!c.length) { ls._fq.shift(); return; }
+    const c = l3factFor(ls).filter(f => !ls._fUsed[f.pid]); if (!c.length) { ls._fqm.shift(); return; }
     let tot = 0; c.forEach(f => tot += f.w); let rr = Math.random() * tot, pick = c[0]; for (const f of c) { rr -= f.w; if (rr <= 0) { pick = f; break; } }
-    ls._fUsed[pick.pid] = 1; try { const sn = (window.__mmFactSeen = window.__mmFactSeen || {}), kk = pick.pid + '|' + pick.l1; sn[kk] = (sn[kk] || 0) + 1; if (Object.keys(sn).length > 4000) window.__mmFactSeen = {}; } catch (e) { } ls._fq.shift(); ls.fact = { t0: now, pid: pick.pid, side: pick.side, l1: pick.l1, tx: pick.tx };
+    ls._fUsed[pick.pid] = 1; try { const sn = (window.__mmFactSeen = window.__mmFactSeen || {}), kk = pick.pid + '|' + pick.l1; sn[kk] = (sn[kk] || 0) + 1; if (Object.keys(sn).length > 4000) window.__mmFactSeen = {}; } catch (e) { } ls._fqm.shift(); ls.fact = { t0: now, pid: pick.pid, side: pick.side, l1: pick.l1, tx: pick.tx };
   } catch (e) { }
 }
 
@@ -832,7 +834,7 @@ function l3refcard(c, ls, W, H, al, el, title, sub, kind, nm) {
   c.restore(); return true;
 }
 function l3evt(c, W, H, al, el, title, sub, col, kind) {
-  try { (window.MM_VER = window.MM_VER || {}).l3 = 'y'; const R0 = ((window.MM_DBG = window.MM_DBG || {}).ref = (window.MM_DBG.ref || { shown: 0, fallback: 0, err: [], set: '' })); R0.calls = (R0.calls || 0) + 1; R0.last = String(title).slice(0, 14); } catch (e) { }
+  try { (window.MM_VER = window.MM_VER || {}).l3 = 'z'; const R0 = ((window.MM_DBG = window.MM_DBG || {}).ref = (window.MM_DBG.ref || { shown: 0, fallback: 0, err: [], set: '' })); R0.calls = (R0.calls || 0) + 1; R0.last = String(title).slice(0, 14); } catch (e) { }
   { const nm = l3refName(title, kind); if (nm) { l3refcard(c, L3REF.ls, W, H, al, el, title, sub, kind, nm); return; } }
   return; /* no old drawn card: if there is no referee tile, show nothing */
   kind = (kind === 'ref') ? 'inj' : kind;
