@@ -444,12 +444,12 @@
     if (dist > 0.0004) st.ph += dist * 2.5; /* ~3.1 m per stride cycle */
     /* heading */
     var tgt = null;
-    if (st.sp > 0.4) tgt = Math.atan2(dx, -dz); else if (ball) tgt = Math.atan2(ball.x - o.x, -(ball.z - o.z));
+    if (st.sp > 0.28 && dist > 0.0004) tgt = Math.atan2(dx, -dz); else if (ball) tgt = Math.atan2(ball.x - o.x, -(ball.z - o.z));
     if (o.key[0] === 'l' && st.sp <= 0.4) tgt = (o.z < 34) ? Math.PI : 0;
     if (o.pose === 'sit') tgt = (o.z > 34) ? 0 : Math.PI;
     try { var sp0 = ls && ls.sp && now < ls.sp.until ? ls.sp : null; if (sp0 && sp0.takerKey === o.key) { var gxT = sp0.side === 'h' ? 105 : 0; if (sp0.type === 'freekick' || sp0.type === 'penalty') tgt = Math.atan2(gxT - o.x, -(34 - o.z)); else if (sp0.type === 'corner') tgt = Math.atan2(gxT - o.x, -(34 - o.z)); else if (sp0.type === 'throwin') tgt = Math.atan2(0, -(o.z < 34 ? 1 : -1)) + 0; } } catch (e0) { }
     var turn = 0;
-    if (tgt != null) { var d = tgt - st.hd; d = Math.atan2(Math.sin(d), Math.cos(d)); var stp = d * Math.min(1, dt * (st.sp > 0.4 ? 8 : 3.2)); st.hd += stp; turn = dt > 0 ? stp / dt : 0; }
+    if (tgt != null) { var d = tgt - st.hd; d = Math.atan2(Math.sin(d), Math.cos(d)); var stp = d * Math.min(1, dt * (st.sp > 0.4 ? (Math.abs(d) > 0.9 ? 18 : 10) : 3.2)); st.hd += stp; turn = dt > 0 ? stp / dt : 0; }
     st.tr = (st.tr || 0) + (turn - (st.tr || 0)) * Math.min(1, dt * 6);
     st.x = o.x; st.z = o.z;
     var ps = (o.pose || '').split(':'), pz = ps[0], pr = ps.length > 1 ? +ps[1] : 0.5;
@@ -467,7 +467,7 @@
       if (pz === 'slide') { hipA = i > 0 ? 0.32 : -0.3; knee = i > 0 ? 0.06 : 1.95; }
       if (pz === 'tack') { hipA = i > 0 ? 1.05 : -0.2; knee = i > 0 ? 0.12 : 0.8; ank = i > 0 ? 0.5 : 0; }
       if (pz === 'down') { hipA = 0.5 * i + 0.3; knee = 0.9 + 0.3 * i; }
-      if (pz === 'dive') { hipA = 0.35 * i; knee = 0.5 + 0.4 * i; }
+      if (pz === 'dive') { hipA = 0.55 * i; knee = 0.35 + 0.3 * i; }
       if (pz === 'dance') { var dph = now / 170 + (i > 0 ? Math.PI : 0); hipA = 0.45 * Math.sin(dph); knee = 0.5 + 0.5 * Math.abs(Math.sin(dph)); }
       if (pz === 'flip') { hipA = 1.35; knee = 1.9; }
       if (pz === 'sit') { hipA = 1.5; knee = 1.5; ank = 0; }
@@ -481,7 +481,7 @@
       if (pz === 'point') { sw = i > 0 ? 1.45 : 0.1; el = 0.05; sd = i > 0 ? 0.35 : 0.1; }
       if (pz === 'card') { if (i > 0) { sw = 3.05; el = 0.08; sd = 0.14; } else { sw = 0.25; el = 0.45; sd = 0.1; } }
       if (pz === 'head') { sw = 2.4; el = 0.3; sd = i * 0.6; }
-      if (pz === 'dive') { sw = 3.0; el = 0.1; sd = i * 0.2; }
+      if (pz === 'dive') { sw = 3.05; el = 0.05; sd = i * 0.32; }
       if (pz === 'scatch') { sw = 1.95; el = 0.25; sd = i * 0.1; }
       if (pz === 'stip') { if (i > 0) { sw = 3.1; el = 0.05; sd = 0.1; } else { sw = 1.1; el = 0.5; sd = -0.2; } }
       if (pz === 'spunch') { sw = 1.65; el = 1.9; sd = i * 0.12; }
@@ -513,7 +513,9 @@
     if (pz === 'kick' || pz === 'pass') lean = pr < 0.35 ? -0.1 : 0.18;
     if (pz === 'down') { rollZ = Math.PI / 2 * 0.98; hipLift = -0.7; lean = 0; }
     var dz2 = 1; if (ls && ls.bs && ls.bs.to) dz2 = ls.bs.to.z > o.z ? 1 : -1;
-    if (pz === 'dive') { rollZ = -dz2 * (gkHi ? 1.05 : 1.25) * Math.min(1, st.t); jump = (gkHi ? 0.62 : 0.35) * Math.sin(Math.min(1, st.t) * 2.2); hipLift = gkHi ? -0.1 : -0.2; yaw = st.hd; }
+    if (pz === 'dive') { if (!st.dd) st.dd = dz2; dz2 = st.dd; } else if (pz !== 'scatch' && pz !== 'stip' && pz !== 'spunch') st.dd = 0;
+    if (pz === 'dive') { var tt = Math.min(1, st.t), ea = tt * tt * (3 - 2 * tt); rollZ = -dz2 * (gkHi ? 1.2 : 1.5) * ea; jump = (gkHi ? 0.95 : 0.55) * Math.sin(Math.min(1, st.t * 0.9) * Math.PI * 0.62); hipLift = gkHi ? -0.05 : -0.3 * ea; pitchBody = 0.18 * ea; yaw = st.hd; st.rzk = rollZ; st.hlk = hipLift; }
+    else if (st.rzk) { st.rzk *= Math.max(0, 1 - dt * 2.4); st.hlk *= Math.max(0, 1 - dt * 2.4); if (Math.abs(st.rzk) < 0.02) st.rzk = st.hlk = 0; rollZ = st.rzk; hipLift = st.hlk || 0; }
     if (pz === 'scatch') { jump = 0.14 * Math.sin(Math.min(1, st.t) * 3); lean = 0.12; }
     if (pz === 'stip') { jump = 0.78 * Math.sin(Math.min(1, st.t) * 2.6); lean = -0.28; rollZ = -dz2 * 0.35 * Math.min(1, st.t); }
     if (pz === 'spunch') { jump = 0.5 * Math.sin(Math.min(1, st.t) * 2.6); lean = -0.12; }

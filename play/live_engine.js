@@ -210,7 +210,7 @@ function pushTick(e) {
   t.insertBefore(row, t.firstChild);
 }
 
-function stopExtra(ls) {   const base = ls.half === 1 ? 45 : 92;   if (ls.minute < base) return 0;   if (ls.stopAdd == null || ls.stopHalf !== ls.half) {     const lo = ls.half === 1 ? 0 : 46, hi = ls.half === 1 ? 45 : 92;     const n = ls.ctx.ev.filter(e => e.min >= lo && e.min <= hi && e.type !== 'goal').length;     ls.stopAdd = Math.max(ls.half === 1 ? 1 : 0, Math.min(ls.half === 1 ? 4 : 3, Math.round(n * 0.6)));     ls.stopHalf = ls.half;   }   return ls.stopAdd; } /* ---- HIGHLIGHTS: quiet spells are skipped quickly and only the key moments are shown (goals, cards, injuries, free kicks, penalties, corners) ---- */
+function stopExtra(ls) {   const base = ls.half === 1 ? 45 : 90;   if (ls.minute < base) return 0;   if (ls.stopAdd == null || ls.stopHalf !== ls.half) {     const lo = ls.half === 1 ? 0 : 46, hi = ls.half === 1 ? 45 : 92;     const n = ls.ctx.ev.filter(e => e.min >= lo && e.min <= hi && e.type !== 'goal').length;     ls.stopAdd = Math.max(ls.half === 1 ? 1 : 0, Math.min(ls.half === 1 ? 4 : 3, Math.round(n * 0.6)));     ls.stopHalf = ls.half;   }   return ls.stopAdd; } /* ---- HIGHLIGHTS: quiet spells are skipped quickly and only the key moments are shown (goals, cards, injuries, free kicks, penalties, corners) ---- */
 const HL_MODE = true;
 function hlNextKey(ls) {
   let nk = 1e9;
